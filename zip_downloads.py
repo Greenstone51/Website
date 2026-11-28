@@ -62,8 +62,11 @@ class ZipDownloadManager:
 
     def compression_for(self, filename):
         extension = os.path.splitext(filename)[1].lower()
+        if extension in self.stored:
+            return zipfile.ZIP_STORED
         if extension in self.deflated:
             return zipfile.ZIP_DEFLATED
+        # Unknown extensions default to ZIP_STORED to avoid wasted CPU time.
         return zipfile.ZIP_STORED
 
     def _dir(self, job_id):

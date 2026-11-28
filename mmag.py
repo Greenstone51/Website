@@ -1100,7 +1100,7 @@ def download_zip_file(job_id):
         if lease_fd is not None:
             download_zip_manager.release_download(job_id, lease_fd)
         return _json_error(error.message, error.status_code)
-    except OSError:
+    except Exception:
         if lease_fd is not None:
             download_zip_manager.release_download(job_id, lease_fd)
         current_app.logger.exception("Could not stream MMAG ZIP download job %s.", job_id)

@@ -1186,7 +1186,7 @@ def _zip_job_file(job_id, namespace):
         if lease_fd is not None:
             download_zip_manager.release_download(job_id, lease_fd)
         return jsonify({'success': False, 'message': error.message}), error.status_code
-    except OSError:
+    except Exception:
         if lease_fd is not None:
             download_zip_manager.release_download(job_id, lease_fd)
         app.logger.exception('Could not stream ZIP download job %s.', job_id)
