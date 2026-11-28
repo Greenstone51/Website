@@ -50,6 +50,15 @@
                 <button id="downloadBtn" class="btn-action" disabled>Ausgewählte herunterladen (0)</button>
             </div>
 
+            <div id="zipProgressPanel" role="status" aria-live="polite" style="display:none; margin:14px 0; padding:14px; border:1px solid var(--border-color, #444); border-radius:10px;">
+                <p id="zipProgressMessage" style="margin:0 0 8px;">ZIP-Archiv wird vorbereitet …</p>
+                <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+                    <progress id="zipProgressBar" max="100" value="0" style="flex:1; min-width:160px; height:14px;"></progress>
+                    <span id="zipProgressPercent">0%</span>
+                    <button id="zipCancelButton" type="button" class="btn-action btn-outline">Abbrechen</button>
+                </div>
+            </div>
+
             <div class="table-wrapper">
                 <table class="file-table">
                     <thead>
@@ -95,6 +104,7 @@
     {{ site_footer() }}
 
 {% if authenticated %}
+    <script src="/static/zip-download.js?v=1"></script>
     <script>
         const API_LIST = '/mmag-download/api/files';
         const FILE_BASE = '/mmag-download/file/';
@@ -423,7 +433,7 @@
         function updateDownloadButton() {
             const count = selectedFiles.size;
             downloadBtn.textContent = 'Ausgewählte herunterladen (' + count + ')';
-            downloadBtn.disabled = count === 0;
+            downloadBtn.disabled = count === 0 || window.zipDownloadActive;
 
             if (currentFiles.length > 0 && count === currentFiles.length) {
                 selectAll.checked = true;
@@ -440,28 +450,22 @@
         async function downloadSelected() {
             const filesArray = Array.from(selectedFiles);
             if (filesArray.length === 0) return;
-
-            try {
-                if (filesArray.length === 1) {
-                    const name = filesArray[0];
+            if (filesArray.length === 1) {
+                const name = filesArray[0];
+                try {
                     const response = await fetch(fileUrl(name), { credentials: 'same-origin' });
                     if (handleAuthLoss(response)) return;
                     if (!response.ok) throw new Error('Download fehlgeschlagen');
                     triggerBlobDownload(await response.blob(), name);
-                } else {
-                    const response = await fetch(ZIP_URL, {
-                        method: 'POST',
-                        credentials: 'same-origin',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ files: filesArray })
-                    });
-                    if (handleAuthLoss(response)) return;
-                    if (!response.ok) throw new Error('Fehler beim Erstellen der ZIP-Datei.');
-                    triggerBlobDownload(await response.blob(), 'greenstone51_downloads.zip');
+                } catch (error) {
+                    alert(error.message || 'Download fehlgeschlagen');
                 }
-            } catch (err) {
-                alert(err.message || 'Download fehlgeschlagen');
+                return;
             }
+            await window.runZipDownload({
+                endpoint: ZIP_URL, files: filesArray, button: downloadBtn,
+                downloadName: 'greenstone51_downloads.zip'
+            });
         }
 
         // Event wiring

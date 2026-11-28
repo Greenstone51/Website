@@ -6,12 +6,9 @@ import uuid
 import base64
 import json
 import threading
-import fcntl
-import secrets
 import subprocess
 import requests
 import psutil
-import zipfile
 import mimetypes
 import re
 import xml.etree.ElementTree as ET
@@ -20,44 +17,16 @@ from collections import defaultdict
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_from_directory, send_file, abort
 from werkzeug.security import check_password_hash
 from werkzeug.utils import secure_filename
-from dotenv import load_dotenv
 
 from config import *
 from mmag import mmag_bp
+from zip_downloads import ZipJobError, download_zip_manager
 
 app = Flask(__name__)
 # Keep application INFO messages visible in systemd/journald in production.
 app.logger.setLevel(logging.INFO)
 
-def _load_flask_secret_key():
-    """Use one persistent signing key across restarts and WSGI worker processes."""
-    configured_key = os.getenv("FLASK_SECRET_KEY", "").strip()
-    if configured_key:
-        return configured_key
-
-    key_path = os.path.join(BASE_DIR, ".flask_secret_key")
-    key_fd = os.open(key_path, os.O_RDWR | os.O_CREAT, 0o600)
-    try:
-        # Serialize first-time key creation so all workers read the same value.
-        fcntl.flock(key_fd, fcntl.LOCK_EX)
-        os.lseek(key_fd, 0, os.SEEK_SET)
-        key = os.read(key_fd, 4096).strip()
-
-        if len(key) < 64:
-            key = secrets.token_urlsafe(64).encode("ascii")
-            os.ftruncate(key_fd, 0)
-            os.lseek(key_fd, 0, os.SEEK_SET)
-            os.write(key_fd, key)
-            os.fsync(key_fd)
-
-        os.fchmod(key_fd, 0o600)
-        return key.decode("ascii")
-    finally:
-        fcntl.flock(key_fd, fcntl.LOCK_UN)
-        os.close(key_fd)
-
-
-app.secret_key = _load_flask_secret_key()
+app.secret_key = FLASK_SECRET_KEY
 
 # Temporary, isolated MMAG upload feature (remove this registration to disable it).
 app.register_blueprint(mmag_bp)
@@ -1170,32 +1139,87 @@ def mm_download_file(filename):
     except FileNotFoundError:
         abort(404)
 
+def _start_zip_job(source_dir, namespace):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({'success': False, 'message': 'Ungültige Anfrage.'}), 400
+    if namespace in {'public', 'multimedia'} and TURNSTILE_SECRET_KEY:
+        token = request.headers.get('X-Turnstile-Token', '') or data.get('cf-turnstile-response', '')
+        client_ip = request.headers.get('CF-Connecting-IP', request.remote_addr)
+        if not token or not verify_turnstile(token, client_ip):
+            return jsonify({'success': False, 'message': 'Sicherheitsüberprüfung fehlgeschlagen.'}), 400
+    try:
+        job_id = download_zip_manager.create_job(source_dir, data.get('files'), namespace,
+            download_name='greenstone51_downloads.zip')
+        return jsonify({'success': True, 'job_id': job_id}), 202
+    except ZipJobError as error:
+        return jsonify({'success': False, 'message': error.message}), error.status_code
+    except OSError:
+        app.logger.exception('Could not create ZIP download job (%s).', namespace)
+        return jsonify({'success': False, 'message': 'Das ZIP-Archiv konnte serverseitig nicht vorbereitet werden.'}), 503
+
+
+def _zip_job_status(job_id, namespace):
+    try:
+        return jsonify(download_zip_manager.get_status(job_id, namespace))
+    except ZipJobError as error:
+        return jsonify({'success': False, 'message': error.message}), error.status_code
+
+
+def _zip_job_cancel(job_id, namespace):
+    try:
+        return jsonify(download_zip_manager.cancel_job(job_id, namespace))
+    except ZipJobError as error:
+        return jsonify({'success': False, 'message': error.message}), error.status_code
+
+
+def _zip_job_file(job_id, namespace):
+    lease_fd = None
+    try:
+        archive_path, download_name, lease_fd = download_zip_manager.get_archive(job_id, namespace)
+        response = send_file(archive_path, mimetype='application/zip', as_attachment=True,
+            download_name=download_name, conditional=False, max_age=0)
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.call_on_close(lambda: download_zip_manager.release_download(job_id, lease_fd))
+        return response
+    except ZipJobError as error:
+        if lease_fd is not None:
+            download_zip_manager.release_download(job_id, lease_fd)
+        return jsonify({'success': False, 'message': error.message}), error.status_code
+    except OSError:
+        if lease_fd is not None:
+            download_zip_manager.release_download(job_id, lease_fd)
+        app.logger.exception('Could not stream ZIP download job %s.', job_id)
+        return jsonify({'success': False, 'message': 'Das ZIP-Archiv konnte nicht ausgeliefert werden.'}), 500
+
+
 @app.route('/multimedia-download/zip', methods=['POST'])
 def mm_download_zip():
     if not session.get('mm_logged_in'):
-        return redirect(url_for('multimedia_login'))
-    data = request.get_json() or {}
-    filenames = data.get('files', [])
-    if not filenames:
-        return jsonify({'error': 'Keine Dateien ausgewählt'}), 400
+        return jsonify({'success': False, 'message': 'Nicht autorisiert.'}), 401
+    return _start_zip_job(MM_UPLOAD_DIR, 'multimedia')
 
-    memory_file = io.BytesIO()
-    base_dir = MM_UPLOAD_DIR
 
-    with zipfile.ZipFile(memory_file, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for fname in filenames:
-            target_path = os.path.abspath(os.path.join(base_dir, fname))
-            if os.path.commonpath([base_dir, target_path]) == base_dir and os.path.isfile(target_path):
-                arcname = os.path.basename(target_path)
-                zf.write(target_path, arcname=arcname)
+@app.route('/multimedia-download/zip/<job_id>/status', methods=['GET'])
+def mm_download_zip_status(job_id):
+    if not session.get('mm_logged_in'):
+        return jsonify({'success': False, 'message': 'Nicht autorisiert.'}), 401
+    return _zip_job_status(job_id, 'multimedia')
 
-    memory_file.seek(0)
-    return send_file(
-        memory_file,
-        mimetype='application/zip',
-        as_attachment=True,
-        download_name='greenstone51_downloads.zip'
-    )
+
+@app.route('/multimedia-download/zip/<job_id>/cancel', methods=['POST'])
+def mm_download_zip_cancel(job_id):
+    if not session.get('mm_logged_in'):
+        return jsonify({'success': False, 'message': 'Nicht autorisiert.'}), 401
+    return _zip_job_cancel(job_id, 'multimedia')
+
+
+@app.route('/multimedia-download/zip/<job_id>/file', methods=['GET'])
+def mm_download_zip_file(job_id):
+    if not session.get('mm_logged_in'):
+        return jsonify({'success': False, 'message': 'Nicht autorisiert.'}), 401
+    return _zip_job_file(job_id, 'multimedia')
+
 
 @app.route('/multimedia-logout')
 def multimedia_logout():
@@ -1312,28 +1336,23 @@ def download_file(filename):
 
 @app.route('/download/zip', methods=['POST'])
 def download_zip():
-    data = request.get_json() or {}
-    filenames = data.get('files', [])
-    if not filenames:
-        return jsonify({'error': 'Keine Dateien ausgewählt'}), 400
+    return _start_zip_job(app.config['DOWNLOAD_FOLDER'], 'public')
 
-    memory_file = io.BytesIO()
-    base_dir = app.config['DOWNLOAD_FOLDER']
 
-    with zipfile.ZipFile(memory_file, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for fname in filenames:
-            target_path = os.path.abspath(os.path.join(base_dir, fname))
-            if os.path.commonpath([base_dir, target_path]) == base_dir and os.path.isfile(target_path):
-                arcname = os.path.basename(target_path)
-                zf.write(target_path, arcname=arcname)
+@app.route('/download/zip/<job_id>/status', methods=['GET'])
+def download_zip_status(job_id):
+    return _zip_job_status(job_id, 'public')
 
-    memory_file.seek(0)
-    return send_file(
-        memory_file,
-        mimetype='application/zip',
-        as_attachment=True,
-        download_name='greenstone51_downloads.zip'
-    )
+
+@app.route('/download/zip/<job_id>/cancel', methods=['POST'])
+def download_zip_cancel(job_id):
+    return _zip_job_cancel(job_id, 'public')
+
+
+@app.route('/download/zip/<job_id>/file', methods=['GET'])
+def download_zip_file(job_id):
+    return _zip_job_file(job_id, 'public')
+
 
 # ================= PUBLIC API ENDPOINTS =================
 

@@ -10,3 +10,6 @@ private_key.pem
 .flask_secret_key
 MMAG_uploads/
 .cleanup.lock
+.download_jobs/
+tests/__pycache__/
+.pytest_cache/

@@ -24,12 +24,14 @@ from flask import (
     request,
     session,
     send_from_directory,
-    url_for
+    url_for,
+    send_file
 )
 from werkzeug.security import check_password_hash
 from werkzeug.utils import secure_filename
 
 from config import BASE_DIR
+from zip_downloads import ZipJobError, download_zip_manager
 
 mmag_bp = Blueprint("mmag", __name__)
 
@@ -1028,7 +1030,7 @@ def api_list_files():
 @mmag_bp.route('/mmag-download/file/<path:filename>', methods=['GET'])
 def download_file(filename):
     if not session.get("mmag_authenticated"):
-        return redirect("mmag_download")
+        return redirect(url_for("mmag.mmag_download"))
     try:
         return send_from_directory(
             MMAG_DOWNLOAD_FOLDER,
@@ -1040,30 +1042,70 @@ def download_file(filename):
 
 @mmag_bp.route('/mmag-download/zip', methods=['POST'])
 def download_zip():
-    if not session.get("mmag_authenticated"):
-        return redirect(url_for("mmag_download"))
-    data = request.get_json() or {}
-    filenames = data.get('files', [])
-    if not filenames:
-        return jsonify({'error': 'Keine Dateien ausgewählt'}), 400
+    auth_error = _require_mmag_auth()
+    if auth_error:
+        return auth_error
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return _json_error("Ungültige Anfrage.", 400)
+    try:
+        job_id = download_zip_manager.create_job(
+            MMAG_DOWNLOAD_FOLDER, data.get("files"), "mmag",
+            download_name="greenstone51_downloads.zip",
+        )
+        return jsonify({"success": True, "job_id": job_id}), 202
+    except ZipJobError as error:
+        return _json_error(error.message, error.status_code)
+    except OSError:
+        current_app.logger.exception("Could not create MMAG ZIP download job.")
+        return _json_error("Das ZIP-Archiv konnte serverseitig nicht vorbereitet werden.", 503)
 
-    memory_file = io.BytesIO()
-    base_dir = MMAG_DOWNLOAD_FOLDER
 
-    with zipfile.ZipFile(memory_file, 'w', zipfile.ZIP_DEFLATED) as zf:
-        for fname in filenames:
-            target_path = os.path.abspath(os.path.join(base_dir, fname))
-            if os.path.commonpath([base_dir, target_path]) == base_dir and os.path.isfile(target_path):
-                arcname = os.path.basename(target_path)
-                zf.write(target_path, arcname=arcname)
+@mmag_bp.route('/mmag-download/zip/<job_id>/status', methods=['GET'])
+def download_zip_status(job_id):
+    auth_error = _require_mmag_auth()
+    if auth_error:
+        return auth_error
+    try:
+        return jsonify(download_zip_manager.get_status(job_id, "mmag"))
+    except ZipJobError as error:
+        return _json_error(error.message, error.status_code)
 
-    memory_file.seek(0)
-    return send_file(
-        memory_file,
-        mimetype='application/zip',
-        as_attachment=True,
-        download_name='greenstone51_downloads.zip'
-    )
+
+@mmag_bp.route('/mmag-download/zip/<job_id>/cancel', methods=['POST'])
+def download_zip_cancel(job_id):
+    auth_error = _require_mmag_auth()
+    if auth_error:
+        return auth_error
+    try:
+        return jsonify(download_zip_manager.cancel_job(job_id, "mmag"))
+    except ZipJobError as error:
+        return _json_error(error.message, error.status_code)
+
+
+@mmag_bp.route('/mmag-download/zip/<job_id>/file', methods=['GET'])
+def download_zip_file(job_id):
+    auth_error = _require_mmag_auth()
+    if auth_error:
+        return auth_error
+    lease_fd = None
+    try:
+        archive_path, download_name, lease_fd = download_zip_manager.get_archive(job_id, "mmag")
+        response = send_file(archive_path, mimetype="application/zip", as_attachment=True,
+            download_name=download_name, conditional=False, max_age=0)
+        response.headers["Cache-Control"] = "private, no-store"
+        response.call_on_close(lambda: download_zip_manager.release_download(job_id, lease_fd))
+        return response
+    except ZipJobError as error:
+        if lease_fd is not None:
+            download_zip_manager.release_download(job_id, lease_fd)
+        return _json_error(error.message, error.status_code)
+    except OSError:
+        if lease_fd is not None:
+            download_zip_manager.release_download(job_id, lease_fd)
+        current_app.logger.exception("Could not stream MMAG ZIP download job %s.", job_id)
+        return _json_error("Das ZIP-Archiv konnte nicht ausgeliefert werden.", 500)
+
 
 @mmag_bp.route("/mmag-logout")
 def mmag_logout():
