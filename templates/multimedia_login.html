@@ -3,9 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Greenstone51 // Admin</title>
+    <title>Greenstone51 // MMAG</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-    <link rel="stylesheet" href="/static/style.css?v=22">
+    <link rel="stylesheet" href="/static/style.css?v=23">
     <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
@@ -36,6 +36,14 @@
                 </form>
             </div>
         {% else %}
+            <section class="section-block">
+                <h2 class="section-title">Downloads</h2>
+                <div class="card card-full youtube-card">
+                    <div class="card-actions">
+                        <a href="/multimedia-download" class="btn-action btn-outline">Zu den Videos</a>
+                    </div>
+                </div>
+            </section>
             <a href="/multimedia-download" class="btn-action btn-outline">Zu den Videos</a>
             <div class="logout-wrapper">
                 <a href="/multimedia-logout" class="btn-action btn-outline">Ausloggen</a>
