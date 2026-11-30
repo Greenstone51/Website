@@ -1008,6 +1008,10 @@ def upload_page():
 def download_page():
     return render_template('download.html')
 
+@app.route('/fcs')
+def fcs_page():
+    return render_template('Kilju-Rechner.html')
+
 # Temporary routes for Multimedia
 
 MM_UPLOAD_DIR = os.path.abspath(os.path.join(BASE_DIR, 'mm_uploads'))
