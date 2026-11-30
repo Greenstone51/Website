@@ -64,10 +64,6 @@
                 </div>
             </div>
 
-            <div id="fileTransferStatusPanel" role="status" aria-live="polite" style="display:none; margin:14px 0; padding:14px; border:1px solid var(--border-color, #444); border-radius:10px;">
-                <p id="fileTransferStatusMessage" style="margin:0 0 6px;"></p>
-                <p id="fileTransferStatusDetails" style="margin:0; opacity:0.8;">Große Dateien werden direkt übertragen. Der Browser zeigt den Downloadfortschritt in seiner Downloadliste an.</p>
-            </div>
 
             <div class="table-wrapper">
                 <table class="file-table">
@@ -107,7 +103,7 @@
     
     {{ site_footer() }}
     
-    <script src="/static/zip-download.js?v=1"></script>
+    <script src="/static/zip-download.js?v=2"></script>
     <script>
         let turnstileToken = '';
 
@@ -190,47 +186,16 @@ let currentFiles = [];
             return 'generic';
         }
 
-        function showFileTransferStatus(filename, size, action, detailsText) {
-            const panel = document.getElementById('fileTransferStatusPanel');
-            const message = document.getElementById('fileTransferStatusMessage');
-            const details = document.getElementById('fileTransferStatusDetails');
-            const sizeText = Number.isFinite(size) ? ' (' + formatBytes(size) + ')' : '';
-
-            message.textContent = action + ': ' + filename + sizeText + '.';
-            details.textContent = detailsText || 'Die Datei wird direkt übertragen. Fortschritt und Restzeit findest du in der Downloadliste deines Browsers.';
-            panel.style.display = 'block';
-        }
-
         function openInBrowser(e, encodedFilename) {
             if (!verifyTurnstileBeforeAction()) {
                 e.preventDefault();
                 return false;
             }
-
-            const filename = decodeURIComponent(encodedFilename);
-            const file = currentFiles.find(item => item.name === filename);
-            showFileTransferStatus(
-                filename,
-                file ? file.size : null,
-                'Datei wird direkt im Browser geöffnet oder heruntergeladen',
-                'Der Browser lädt die Datei direkt vom Server. Falls ein Download ausgelöst wird, zeigt die Downloadliste Fortschritt und Restzeit an.'
-            );
-
-            // Allow the browser to stream the response itself. No full-file Blob
-            // is created in JavaScript and media can use HTTP Range requests.
             return true;
         }
 
         function downloadSingleFile(filename) {
             if (!verifyTurnstileBeforeAction()) return;
-
-            const file = currentFiles.find(item => item.name === filename);
-            showFileTransferStatus(
-                filename,
-                file ? file.size : null,
-                'Download wird an den Browser übergeben',
-                'Die Datei wird direkt vom Server übertragen. Geschwindigkeit, Fortschritt und Restzeit zeigt die Downloadliste deines Browsers.'
-            );
 
             const link = document.createElement('a');
             link.href = '/download/file/' + encodeURIComponent(filename);

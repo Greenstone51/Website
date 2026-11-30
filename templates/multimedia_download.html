@@ -76,7 +76,7 @@
 
     {{ site_footer() }}
 
-    <script src="/static/zip-download.js?v=1"></script>
+    <script src="/static/zip-download.js?v=2"></script>
     <script>
         let turnstileToken = '';
 
@@ -159,83 +159,24 @@ let currentFiles = [];
             return 'generic';
         }
 
-        function getMimeType(filename) {
-            const ext = filename.includes('.') ? filename.split('.').pop().toLowerCase() : '';
-            const mimeTypes = {
-                'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'gif': 'image/gif',
-                'webp': 'image/webp', 'svg': 'image/svg+xml', 'bmp': 'image/bmp', 'ico': 'image/x-icon',
-                'txt': 'text/plain', 'log': 'text/plain', 'cfg': 'text/plain', 'conf': 'text/plain',
-                'ini': 'text/plain', 'md': 'text/plain', 'json': 'application/json', 'py': 'text/plain',
-                'sh': 'text/plain', 'css': 'text/css', 'html': 'text/html', 'js': 'application/javascript',
-                'pdf': 'application/pdf', 'xml': 'text/xml', 'csv': 'text/csv', 'mp4': 'video/mp4',
-                'webm': 'video/webm', 'mp3': 'audio/mpeg', 'wav': 'audio/wav'
-            };
-            return mimeTypes[ext] || 'application/octet-stream';
+        function openInBrowser(e, encodedFilename) {
+            if (!verifyTurnstileBeforeAction()) {
+                e.preventDefault();
+                return false;
+            }
+            return true;
         }
 
-        async function openInBrowser(e, encodedFilename) {
-            e.preventDefault();
+        function downloadSingleFile(filename) {
             if (!verifyTurnstileBeforeAction()) return;
 
-            const filename = decodeURIComponent(encodedFilename);
-            const newTab = window.open('about:blank', '_blank');
-            if (newTab) {
-                newTab.document.write('<html><head><title>Lade ' + escapeHtml(filename) + '...</title></head><body style="background:#111;color:#fff;font-family:sans-serif;display:flex;justify-content:center;align-items:center;height:100vh;margin:0;">Lade Datei...</body></html>');
-            }
-
-            try {
-                const response = await fetch('/multimedia-download/file/' + encodeURIComponent(filename), {
-                    headers: {
-                        'X-Turnstile-Token': turnstileToken
-                    }
-                });
-                if (!response.ok) throw new Error('Fehler beim Abrufen der Datei.');
-
-                const rawBlob = await response.blob();
-                const mimeType = getMimeType(filename);
-                const typedBlob = new Blob([rawBlob], { type: mimeType });
-                const blobUrl = URL.createObjectURL(typedBlob);
-
-                if (newTab) {
-                    newTab.location.href = blobUrl;
-                } else {
-                    window.open(blobUrl, '_blank');
-                }
-            } catch (err) {
-                if (newTab) newTab.close();
-                alert('Fehler beim Öffnen der Datei: ' + err.message);
-            }
-        }
-
-        function triggerBlobDownload(blob, filename) {
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.style.display = 'none';
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => {
-                document.body.removeChild(a);
-                window.URL.revokeObjectURL(url);
-            }, 100);
-        }
-
-        async function downloadSingleFile(filename) {
-            if (!verifyTurnstileBeforeAction()) return;
-
-            try {
-                const response = await fetch('/multimedia-download/file/' + encodeURIComponent(filename), {
-                    headers: {
-                        'X-Turnstile-Token': turnstileToken
-                    }
-                });
-                if (!response.ok) throw new Error('Download fehlgeschlagen');
-                const blob = await response.blob();
-                triggerBlobDownload(blob, filename);
-            } catch (err) {
-                alert('Fehler beim Herunterladen der Datei: ' + err.message);
-            }
+            const link = document.createElement('a');
+            link.href = '/multimedia-download/file/' + encodeURIComponent(filename);
+            link.download = filename;
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
         }
 
         async function fetchFileList() {
@@ -302,7 +243,7 @@ let currentFiles = [];
             let html = '';
             filtered.forEach(file => {
                 const isChecked = selectedFiles.has(file.name) ? 'checked' : '';
-                const fileUrl = `/multimedia-download/file/${encodeURIComponent(file.name)}`;
+                const fileUrl = `/multimedia-download/file/${encodeURIComponent(file.name)}?inline=1`;
                 const type = getFileType(file.name);
                 const sizeFormatted = formatBytes(file.size);
                 const dateFormatted = formatDate(file.mtime);
@@ -367,8 +308,16 @@ let currentFiles = [];
                     popoverText.textContent = textCache.get(url);
                 } else {
                     popoverText.textContent = 'Lade Vorschau...';
-                    fetch(url)
-                        .then(res => res.text())
+                    fetch(url, { headers: { Range: 'bytes=0-16383' } })
+                        .then(async response => {
+                            if (!response.ok) throw new Error('Vorschau konnte nicht geladen werden.');
+                            const contentLength = Number(response.headers.get('Content-Length') || 0);
+                            if (response.status !== 206 && contentLength > 16 * 1024) {
+                                if (response.body) await response.body.cancel();
+                                throw new Error('Die Datei ist zu groß für eine Textvorschau.');
+                            }
+                            return response.text();
+                        })
                         .then(text => {
                             const snippet = text.length > 500 ? text.substring(0, 500) + '...' : text;
                             textCache.set(url, snippet);

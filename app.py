@@ -21,6 +21,7 @@ from werkzeug.utils import secure_filename
 from config import *
 from mmag import mmag_bp
 from zip_downloads import ZipJobError, download_zip_manager
+from download_utils import send_direct_download
 
 app = Flask(__name__)
 # Keep application INFO messages visible in systemd/journald in production.
@@ -1130,14 +1131,11 @@ def mm_api_list_files():
 def mm_download_file(filename):
     if not session.get('mm_logged_in'):
         return redirect(url_for('multimedia_login'))
-    try:
-        return send_from_directory(
-            MM_UPLOAD_DIR,
-            filename,
-            as_attachment=True
-        )
-    except FileNotFoundError:
-        abort(404)
+    return send_direct_download(
+        MM_UPLOAD_DIR,
+        filename,
+        inline=request.args.get("inline") == "1",
+    )
 
 def _start_zip_job(source_dir, namespace):
     data = request.get_json(silent=True)
@@ -1323,66 +1321,14 @@ def api_list_files():
                 })
     return jsonify(file_list)
 
-# Only passive formats are served inline. HTML, JavaScript and SVG remain forced
-# downloads to prevent browser-active uploaded content from executing on this origin.
-DOWNLOAD_INLINE_MIME_TYPES = {
-    ".avif": "image/avif",
-    ".bmp": "image/bmp",
-    ".gif": "image/gif",
-    ".ico": "image/x-icon",
-    ".jpeg": "image/jpeg",
-    ".jpg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-    ".m4a": "audio/mp4",
-    ".mp3": "audio/mpeg",
-    ".ogg": "audio/ogg",
-    ".opus": "audio/ogg",
-    ".wav": "audio/wav",
-    ".m4v": "video/mp4",
-    ".mp4": "video/mp4",
-    ".webm": "video/webm",
-    ".csv": "text/csv; charset=utf-8",
-    ".json": "application/json",
-    ".cfg": "text/plain; charset=utf-8",
-    ".conf": "text/plain; charset=utf-8",
-    ".css": "text/plain; charset=utf-8",
-    ".ini": "text/plain; charset=utf-8",
-    ".log": "text/plain; charset=utf-8",
-    ".md": "text/plain; charset=utf-8",
-    ".py": "text/plain; charset=utf-8",
-    ".sh": "text/plain; charset=utf-8",
-    ".txt": "text/plain; charset=utf-8",
-    ".yaml": "text/plain; charset=utf-8",
-    ".yml": "text/plain; charset=utf-8",
-}
-
-
 @app.route('/download/file/<path:filename>', methods=['GET'])
 def download_file(filename):
-    extension = os.path.splitext(filename)[1].lower()
-    inline_mimetype = (
-        DOWNLOAD_INLINE_MIME_TYPES.get(extension)
-        if request.args.get("inline") == "1"
-        else None
+    return send_direct_download(
+        app.config['DOWNLOAD_FOLDER'],
+        filename,
+        inline=request.args.get("inline") == "1",
     )
 
-    try:
-        # send_from_directory/send_file keeps the file on disk and streams it
-        # through Werkzeug's file wrapper. conditional=True enables Content-Length,
-        # HEAD and HTTP Range responses, including for multi-gigabyte files.
-        response = send_from_directory(
-            app.config['DOWNLOAD_FOLDER'],
-            filename,
-            mimetype=inline_mimetype,
-            as_attachment=inline_mimetype is None,
-            conditional=True,
-        )
-        response.headers.setdefault("Accept-Ranges", "bytes")
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        return response
-    except FileNotFoundError:
-        abort(404)
 
 @app.route('/download/zip', methods=['POST'])
 def download_zip():

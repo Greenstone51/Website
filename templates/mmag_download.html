@@ -104,7 +104,7 @@
     {{ site_footer() }}
 
 {% if authenticated %}
-    <script src="/static/zip-download.js?v=1"></script>
+    <script src="/static/zip-download.js?v=2"></script>
     <script>
         const API_LIST = '/mmag-download/api/files';
         const FILE_BASE = '/mmag-download/file/';
@@ -164,21 +164,7 @@
         }
 
         function fileUrl(name) {
-            return FILE_BASE + encodeURIComponent(name);
-        }
-
-        function triggerBlobDownload(blob, filename) {
-            const url = window.URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.style.display = 'none';
-            a.href = url;
-            a.download = filename;
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => {
-                document.body.removeChild(a);
-                window.URL.revokeObjectURL(url);
-            }, 100);
+            return FILE_BASE + encodeURIComponent(name) + '?inline=1';
         }
 
         // Session expired -> reload so the server shows the login again
@@ -357,10 +343,18 @@
                     popoverText.textContent = textCache.get(url);
                 } else {
                     popoverText.textContent = 'Lade Vorschau...';
-                    fetch(url, { credentials: 'same-origin' })
-                        .then(res => {
-                            if (!res.ok) throw new Error('HTTP ' + res.status);
-                            return res.text();
+                    fetch(url, {
+                        credentials: 'same-origin',
+                        headers: { Range: 'bytes=0-16383' }
+                    })
+                        .then(async response => {
+                            if (!response.ok) throw new Error('HTTP ' + response.status);
+                            const contentLength = Number(response.headers.get('Content-Length') || 0);
+                            if (response.status !== 206 && contentLength > 16 * 1024) {
+                                if (response.body) await response.body.cancel();
+                                throw new Error('Datei ist zu groß für eine Textvorschau.');
+                            }
+                            return response.text();
                         })
                         .then(text => {
                             const snippet = text.length > 500 ? text.substring(0, 500) + '...' : text;
@@ -452,14 +446,13 @@
             if (filesArray.length === 0) return;
             if (filesArray.length === 1) {
                 const name = filesArray[0];
-                try {
-                    const response = await fetch(fileUrl(name), { credentials: 'same-origin' });
-                    if (handleAuthLoss(response)) return;
-                    if (!response.ok) throw new Error('Download fehlgeschlagen');
-                    triggerBlobDownload(await response.blob(), name);
-                } catch (error) {
-                    alert(error.message || 'Download fehlgeschlagen');
-                }
+                const link = document.createElement('a');
+                link.href = FILE_BASE + encodeURIComponent(name);
+                link.download = name;
+                link.style.display = 'none';
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
                 return;
             }
             await window.runZipDownload({

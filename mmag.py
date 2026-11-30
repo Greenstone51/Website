@@ -32,6 +32,7 @@ from werkzeug.utils import secure_filename
 
 from config import BASE_DIR
 from zip_downloads import ZipJobError, download_zip_manager
+from download_utils import send_direct_download
 
 mmag_bp = Blueprint("mmag", __name__)
 
@@ -1031,14 +1032,11 @@ def api_list_files():
 def download_file(filename):
     if not session.get("mmag_authenticated"):
         return redirect(url_for("mmag.mmag_download"))
-    try:
-        return send_from_directory(
-            MMAG_DOWNLOAD_FOLDER,
-            filename,
-            as_attachment=True
-        )
-    except FileNotFoundError:
-        abort(404)
+    return send_direct_download(
+        MMAG_DOWNLOAD_FOLDER,
+        filename,
+        inline=request.args.get("inline") == "1",
+    )
 
 @mmag_bp.route('/mmag-download/zip', methods=['POST'])
 def download_zip():
