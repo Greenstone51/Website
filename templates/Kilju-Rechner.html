@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kilju-Rechner</title>
+<style>
+:root{
+  --bg:#f3f1e7; --surface:#fbfaf4; --ink:#2b2a22; --muted:#6d6a5b; --line:#d9d5c2; --accent:#b8892b; --track:#d9d5c2;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#1f1e18; --surface:#292820; --ink:#efecdc; --muted:#a29e8a; --line:#3d3b2f; --accent:#e0b04f; --track:#3d3b2f; color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#1f1e18; --surface:#292820; --ink:#efecdc; --muted:#a29e8a; --line:#3d3b2f; --accent:#e0b04f; --track:#3d3b2f; color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",Verdana,sans-serif;line-height:1.5}
+main{max-width:520px;margin:0 auto;padding:28px 20px 40px}
+h1{font-size:1.6rem;margin:0 0 4px;font-weight:700}
+p.sub{margin:0 0 24px;color:var(--muted);font-size:.95rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.big{display:flex;align-items:baseline;gap:8px}
+.big span.n{font-size:3rem;font-weight:700;color:var(--accent);line-height:1}
+.big span.u{font-size:1.1rem;color:var(--muted)}
+.eimer{margin:6px 0 18px;color:var(--muted)}
+input[type=range]{width:100%;height:34px;background:transparent;accent-color:var(--accent);margin:0}
+.ticks{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
+h2{font-size:1.05rem;margin:0 0 10px}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}
+li:last-child{border-bottom:0}
+li b{font-variant-numeric:tabular-nums}
+.note{font-size:.85rem;color:var(--muted);margin:0}
+</style>
+</head>
+<body>
+<main>
+  <h1>Kilju-Rechner</h1>
+  <p class="sub">Schieberegler bewegen – die Einkaufsliste passt sich an.</p>
+
+  <div class="card">
+    <div class="big"><span class="n" id="liters">8</span><span class="u">Liter Kilju</span></div>
+    <div class="eimer" id="buckets">= 1 Eimer</div>
+    <input type="range" id="slider" min="1" max="10" step="1" value="1" aria-label="Anzahl Eimer">
+    <div class="ticks"><span>1 Eimer</span><span>10 Eimer</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Einkaufsliste</h2>
+    <ul>
+      <li><span>Wasser</span><b id="water"></b></li>
+      <li><span>Zucker (1-kg-Packung)</span><b id="sugar"></b></li>
+      <li><span>Trockenhefe (50-g-Packung)</span><b id="yeast"></b></li>
+    </ul>
+  </div>
+
+  <p class="note">Basis: 1 Eimer = 8 Liter Wasser + 2 kg Zucker + 25 g Trockenhefe = 8 Liter Kilju. Hefe-Packungen werden aufgerundet (50 g pro Packung).</p>
+</main>
+<script>
+(function(){
+  var s=document.getElementById('slider');
+  function fmt(n,d){return n.toLocaleString('de-DE',{maximumFractionDigits:d})}
+  function update(){
+    var n=parseInt(s.value,10);
+    document.getElementById('liters').textContent=fmt(n*8,0);
+    document.getElementById('buckets').textContent='= '+n+(n===1?' Eimer':' Eimer');
+    document.getElementById('water').textContent=fmt(n*8,0)+' Liter';
+    var sp=n*2;document.getElementById('sugar').textContent=sp+(sp===1?' Packung':' Packungen')+' ('+sp+' kg)';
+    var g=n*25,yp=Math.ceil(g/50);document.getElementById('yeast').textContent=yp+(yp===1?' Packung':' Packungen')+' ('+g+' g nötig)';
+  }
+  s.addEventListener('input',update);
+  update();
+})();
+</script>
+</body>
+</html>
