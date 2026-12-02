@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Greenstone51 // Geschützter Serverzugang</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/style.css?v=26">
+    <link rel="stylesheet" href="/static/ops-dashboard.css?v=1">
+</head>
+<body>
+    {% from 'partials/nav.html' import site_header, site_footer %}
+    {{ site_header('ops', 'serververwaltung') }}
+    <main class="ops-login-wrap">
+        <section class="card ops-login-card">
+            <p class="ops-eyebrow">ADMINISTRATOR-ZUGANG</p>
+            <h1 class="page-title">Serververwaltung</h1>
+            <p class="card-text">Melde dich an, um Systemmetriken einzusehen und konfigurierte Gameserver zu verwalten.</p>
+            {% if error %}<div class="ops-alert" role="alert">{{ error }}</div>{% endif %}
+            <form method="post" action="{{ url_for('ops.login') }}" class="ops-login-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <label for="password">Dashboard-Passwort</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" required class="input-search">
+                <button type="submit" class="btn-action">Anmelden</button>
+            </form>
+            <p class="ops-muted">Der Zugang ist getrennt vom VPN- und Multimedia-Login.</p>
+        </section>
+    </main>
+    {{ site_footer() }}
+</body>
+</html>

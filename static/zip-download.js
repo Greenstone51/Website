@@ -10,6 +10,7 @@
         const progress = document.getElementById("zipProgressBar");
         const percent = document.getElementById("zipProgressPercent");
         const cancelButton = document.getElementById("zipCancelButton");
+        const checksum = document.getElementById("zipChecksum");
         let jobId = null;
         let pageHideHandler = null;
 
@@ -32,6 +33,7 @@
 
         window.zipDownloadActive = true;
         button.disabled = true;
+        if (checksum) { checksum.style.display = "none"; checksum.textContent = ""; }
         show("ZIP-Archiv wird vorbereitet …", 0, true);
         cancelButton.disabled = false;
         cancelButton.onclick = async () => {
@@ -81,6 +83,13 @@
                 show(state.message || "ZIP-Archiv wird gepackt …", state.progress_percent || 0,
                     !["completed","failed","cancelled"].includes(state.state));
                 if (state.state === "completed") {
+                    if (!/^[a-f0-9]{64}$/i.test(state.sha256 || "")) {
+                        throw new Error("Das ZIP-Archiv wurde erstellt, aber seine Prüfsumme konnte nicht verifiziert werden. Der Download wurde nicht gestartet.");
+                    }
+                    if (checksum) {
+                        checksum.textContent = "SHA-256 des fertigen ZIP-Archivs: " + state.sha256;
+                        checksum.style.display = "block";
+                    }
                     const completedId = jobId;
                     jobId = null;
                     const link = document.createElement("a");

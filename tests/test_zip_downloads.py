@@ -1,5 +1,5 @@
 """Unit tests for the disk-backed ZIP job manager."""
-import json, os, tempfile, time, unittest, zipfile
+import hashlib, json, os, tempfile, time, unittest, zipfile
 os.environ.setdefault("FLASK_SECRET_KEY", "unit-test-key-" * 8)
 from zip_downloads import ZipDownloadManager, ZipJobError
 
@@ -39,7 +39,10 @@ class ZipDownloadManagerTests(unittest.TestCase):
             f.write(os.urandom(2048))
         job = self.manager.create_job(self.source, ["notes.txt", "data.png", "unknown.blob"], "public")
         self.assertEqual(self.wait_for_state(job, "completed")["progress_percent"], 100)
-        path, _, lease = self.manager.get_archive(job, "public")
+        path, _, lease, checksum = self.manager.get_archive(job, "public")
+        with open(path, "rb") as archive_file:
+            self.assertEqual(checksum, hashlib.sha256(archive_file.read()).hexdigest())
+        self.assertEqual(self.manager.get_status(job, "public")["sha256"], checksum)
         with zipfile.ZipFile(path) as archive:
             self.assertIsNone(archive.testzip())
             methods = {item.filename: item.compress_type for item in archive.infolist()}
@@ -86,7 +89,7 @@ class ZipDownloadManagerTests(unittest.TestCase):
             f.write("old")
         job = self.manager.create_job(self.source, ["old.txt"], "public")
         self.wait_for_state(job, "completed")
-        path, _, lease = self.manager.get_archive(job, "public")
+        path, _, lease, checksum = self.manager.get_archive(job, "public")
         status_path = os.path.join(self.jobs, job, "status.json")
         with open(status_path, encoding="utf-8") as f:
             status = json.load(f)

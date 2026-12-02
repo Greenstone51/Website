@@ -1,0 +1,18 @@
+{% extends "ops_base.html" %}
+{% set ops_page = "system" %}
+{% block content %}
+<header class="ops-page-header">
+    <div><p class="ops-eyebrow">UBUNTU / LINUX HOST</p><h1 class="page-title">Systemstatus</h1><p class="page-subtitle" id="systemSummary">Metriken werden geladen …</p></div>
+    <button type="button" class="btn-action btn-outline" id="refreshSystem">Aktualisieren</button>
+</header>
+<p class="ops-feedback" id="systemFeedback" role="status" aria-live="polite"></p>
+<section class="ops-metric-grid" aria-label="Systemmetriken">
+    <article class="card ops-metric-card"><div class="ops-card-heading"><span>CPU</span><strong id="cpuValue">—</strong></div><div class="ops-meter"><span id="cpuBar"></span></div><p class="ops-muted" id="loadValue">Load Average: —</p></article>
+    <article class="card ops-metric-card"><div class="ops-card-heading"><span>Arbeitsspeicher</span><strong id="memoryValue">—</strong></div><div class="ops-meter"><span id="memoryBar"></span></div><p class="ops-muted" id="memoryDetails">RAM wird ausgelesen …</p></article>
+    <article class="card ops-metric-card"><div class="ops-card-heading"><span>Uptime</span><strong id="uptimeValue">—</strong></div><p class="ops-muted" id="hostValue">Host: —</p></article>
+</section>
+<section class="ops-section"><div class="ops-section-heading"><h2 class="section-title">Dateisysteme</h2></div><div id="filesystemList" class="ops-data-list"><p class="ops-muted">Warte auf Daten …</p></div></section>
+<section class="ops-section"><div class="ops-section-heading"><h2 class="section-title">Storage-I/O</h2><span class="ops-muted">Messrate seit letztem Abruf</span></div><div id="diskIoList" class="ops-data-list"><p class="ops-muted">Warte auf Daten …</p></div></section>
+<section class="ops-section"><div class="ops-section-heading"><h2 class="section-title">Temperaturen</h2><span class="ops-muted">Thermal-Zones / hwmon</span></div><div id="temperatureList" class="ops-data-list"><p class="ops-muted">Sensoren werden gesucht …</p></div></section>
+<p class="ops-last-updated" id="systemUpdated"></p>
+{% endblock %}

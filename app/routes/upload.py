@@ -122,10 +122,11 @@ def _zip_job_cancel(job_id, namespace):
 def _zip_job_file(job_id, namespace):
     lease_fd = None
     try:
-        archive_path, download_name, lease_fd = download_zip_manager.get_archive(job_id, namespace)
+        archive_path, download_name, lease_fd, checksum = download_zip_manager.get_archive(job_id, namespace)
         response = send_file(archive_path, mimetype='application/zip', as_attachment=True,
             download_name=download_name, conditional=False, max_age=0)
         response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Checksum-SHA256'] = checksum
         response.call_on_close(lambda: download_zip_manager.release_download(job_id, lease_fd))
         return response
     except ZipJobError as error:

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="ops-csrf" content="{{ csrf_token }}">
+    <title>Greenstone51 // Serververwaltung</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/style.css?v=26">
+    <link rel="stylesheet" href="/static/ops-dashboard.css?v=1">
+</head>
+<body>
+    {% from 'partials/nav.html' import site_header, site_footer %}
+    {{ site_header('ops', 'serververwaltung') }}
+    <div class="ops-shell">
+        <aside class="ops-sidebar" aria-label="Serververwaltung">
+            <div class="ops-sidebar-label">GESCHÜTZTER BEREICH</div>
+            <a href="{{ url_for('ops.system_page') }}" class="{% if ops_page == 'system' %}active{% endif %}">Systemstatus</a>
+            <a href="{{ url_for('ops.gameservers_page') }}" class="{% if ops_page == 'gameservers' %}active{% endif %}">Gameserver</a>
+            <form method="post" action="{{ url_for('ops.logout') }}" class="ops-logout-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <button type="submit" class="ops-logout">Abmelden</button>
+            </form>
+        </aside>
+        <main class="ops-main" data-ops-page="{{ ops_page }}">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+    {{ site_footer() }}
+    <script src="/static/ops-dashboard.js?v=1" defer></script>
+</body>
+</html>

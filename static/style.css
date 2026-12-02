@@ -1234,3 +1234,10 @@ button.btn-power:hover {
 @media (max-width: 600px) {
     .youtube-placeholder { padding: 1rem; }
 }
+
+
+/* SHA-256 values in the public and multimedia download lists. */
+.file-checksum-cell { min-width: 260px; max-width: 420px; }
+.file-checksum-cell code { display: block; max-width: 100%; color: var(--text-secondary); font-size: .72rem; line-height: 1.45; overflow-wrap: anywhere; word-break: break-all; user-select: all; }
+.download-checksum-note { margin: 12px 0 0; color: var(--text-secondary); font: .78rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; user-select: all; }
+@media (max-width: 760px) { .file-checksum-cell { min-width: 200px; } .file-checksum-cell code { font-size: .68rem; } }

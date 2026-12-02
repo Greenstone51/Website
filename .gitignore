@@ -12,3 +12,7 @@ MMAG_uploads/
 .download_jobs/
 tests/__pycache__/
 .pytest_cache/
+
+# Operator dashboard secrets and host-specific service configuration
+/config/ops_password.hash
+/config/gameservers.json

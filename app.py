@@ -22,6 +22,7 @@ from config import *
 from mmag import mmag_bp
 from zip_downloads import ZipJobError, download_zip_manager
 from download_utils import send_direct_download
+from app.services.uploads import list_visible_files
 
 app = Flask(__name__)
 # Keep application INFO messages visible in systemd/journald in production.
@@ -1117,19 +1118,7 @@ def multimedia_download():
 def mm_api_list_files():
     if not session.get('mm_logged_in'):
         return redirect(url_for('multimedia_login'))
-    folder = MM_UPLOAD_DIR
-    file_list = []
-    if os.path.exists(folder):
-        for fname in os.listdir(folder):
-            fpath = os.path.join(folder, fname)
-            if os.path.isfile(fpath) and not fname.startswith('.'):
-                stat = os.stat(fpath)
-                file_list.append({
-                    'name': fname,
-                    'size': stat.st_size,
-                    'mtime': stat.st_mtime
-                })
-    return jsonify(file_list)
+    return jsonify(list_visible_files(MM_UPLOAD_DIR))
 
 @app.route('/multimedia-download/file/<path:filename>', methods=['GET'])
 def mm_download_file(filename):
@@ -1311,19 +1300,7 @@ def ratelimit_handler(e):
 
 @app.route('/download/api/files', methods=['GET'])
 def api_list_files():
-    folder = app.config['DOWNLOAD_FOLDER']
-    file_list = []
-    if os.path.exists(folder):
-        for fname in os.listdir(folder):
-            fpath = os.path.join(folder, fname)
-            if os.path.isfile(fpath) and not fname.startswith('.'):
-                stat = os.stat(fpath)
-                file_list.append({
-                    'name': fname,
-                    'size': stat.st_size,
-                    'mtime': stat.st_mtime
-                })
-    return jsonify(file_list)
+    return jsonify(list_visible_files(app.config['DOWNLOAD_FOLDER']))
 
 @app.route('/download/file/<path:filename>', methods=['GET'])
 def download_file(filename):

@@ -3,6 +3,7 @@ from __future__ import annotations
 import fcntl, json, logging, os, re, shutil, stat, threading, time, uuid, zipfile
 from contextlib import contextmanager
 from typing import Any
+from checksum_utils import file_sha256
 from config import (BASE_DIR, ZIP_DEFLATED_EXTENSIONS, ZIP_DOWNLOAD_COMPRESSION_LEVEL,
     ZIP_DOWNLOAD_JOB_TTL_SECONDS, ZIP_DOWNLOAD_MAX_FILES, ZIP_DOWNLOAD_PROGRESS_INTERVAL,
     ZIP_DOWNLOAD_TEMP_DIR, ZIP_STORED_EXTENSIONS)
@@ -99,11 +100,14 @@ class ZipDownloadManager:
             except OSError: pass
             raise
 
-    def _status(self, job_id, state, done, total, count, message):
-        self._write(os.path.join(self._dir(job_id), "status.json"), {
+    def _status(self, job_id, state, done, total, count, message, sha256=None):
+        payload = {
             "state": state, "processed_bytes": int(done), "total_bytes": int(total),
             "file_count": int(count), "message": message, "updated_at": time.time(),
-        })
+        }
+        if sha256 is not None:
+            payload["sha256"] = sha256
+        self._write(os.path.join(self._dir(job_id), "status.json"), payload)
 
     @contextmanager
     def _lock(self, job_id):
@@ -265,13 +269,19 @@ class ZipDownloadManager:
                             raise RuntimeError(f"Quelldatei wurde während des Packens verändert: {entry['filename']}")
                     self._status(job_id, "processing", processed, total, count,
                                  f"ZIP-Archiv wird gepackt ({index}/{count} Dateien).")
-            with open(temporary, "rb") as f: os.fsync(f.fileno())
+            with open(temporary, "rb") as f:
+                os.fsync(f.fileno())
             os.chmod(temporary, 0o600)
+
+            # Hash only after ZipFile has written and closed the central directory.
+            archive_sha256 = file_sha256(temporary, use_cache=False)
             with self._lock(job_id) as locked:
-                if self._cancel_requested(locked): raise _Cancelled()
+                if self._cancel_requested(locked):
+                    raise _Cancelled()
                 os.replace(temporary, final)
                 self._status(job_id, "completed", total, total, count,
-                             "ZIP-Archiv ist fertig. Der Download startet.")
+                             "ZIP-Archiv ist fertig. Der Download startet.",
+                             sha256=archive_sha256)
             LOG.info("ZIP job %s completed: %d files, %d bytes", job_id, count, total)
         except _Cancelled:
             for path in (temporary, final):
@@ -310,12 +320,28 @@ class ZipDownloadManager:
         if status.get("state") in {"queued", "processing", "cancelling"}:
             self._start_worker(job_id)
             status = self._read(os.path.join(directory, "status.json")) or status
+        checksum = status.get("sha256")
+        if status.get("state") == "completed" and (
+            not isinstance(checksum, str) or not re.fullmatch(r"[a-f0-9]{64}", checksum)
+        ):
+            # Upgrade completed jobs created before SHA-256 support.
+            archive_path = os.path.join(directory, "archive.zip")
+            try:
+                if os.path.isfile(archive_path):
+                    checksum = file_sha256(archive_path, use_cache=False)
+                    self._status(job_id, "completed", int(status.get("total_bytes", 0)),
+                        int(status.get("total_bytes", 0)),
+                        int(status.get("file_count", len(metadata["entries"]))),
+                        status.get("message", "ZIP-Archiv ist fertig."), sha256=checksum)
+            except OSError:
+                checksum = None
         total, processed = int(status.get("total_bytes", 0)), int(status.get("processed_bytes", 0))
         percent = 100 if status.get("state") == "completed" else min(100, int(processed * 100 / total)) if total else 0
         return {"success": True, "state": status.get("state", "unknown"),
             "processed_bytes": processed, "total_bytes": total,
             "file_count": int(status.get("file_count", len(metadata["entries"]))),
-            "message": status.get("message", ""), "progress_percent": percent}
+            "message": status.get("message", ""), "progress_percent": percent,
+            "sha256": checksum if status.get("state") == "completed" else None}
 
     def get_archive(self, job_id, namespace):
         directory, metadata, status = self._load(job_id, namespace)
@@ -329,10 +355,13 @@ class ZipDownloadManager:
             archive = os.path.join(directory, "archive.zip")
             if status.get("state") != "completed" or not os.path.isfile(archive):
                 raise ZipJobError("Das ZIP-Archiv wurde bereits entfernt.", 404)
+            checksum = status.get("sha256")
+            if not isinstance(checksum, str) or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+                checksum = file_sha256(archive, use_cache=False)
             self._status(job_id, "completed", int(status.get("total_bytes", 0)),
                 int(status.get("total_bytes", 0)), int(status.get("file_count", 0)),
-                "ZIP-Archiv wird heruntergeladen.")
-            return archive, metadata.get("download_name", "greenstone51_downloads.zip"), lease_fd
+                "ZIP-Archiv wird heruntergeladen.", sha256=checksum)
+            return archive, metadata.get("download_name", "greenstone51_downloads.zip"), lease_fd, checksum
         except Exception:
             if lease_fd >= 0:
                 try: fcntl.flock(lease_fd, fcntl.LOCK_UN)

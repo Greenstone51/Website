@@ -1,55 +1,72 @@
-"""Safe, direct file responses shared by all download areas."""
+"""Safe direct file responses with SHA-256 for the exact open file descriptor."""
+import errno
 import os
+import stat
 
-from flask import send_from_directory
+from flask import abort, send_file
+from werkzeug.utils import safe_join
 
+from checksum_utils import file_sha256_stream
 
-# Keep browser-active formats (HTML, JavaScript, SVG, PDF) as attachments.
-# Only passive media and plain-text formats may be rendered inline for previews.
 INLINE_DOWNLOAD_MIME_TYPES = {
-    ".avif": "image/avif",
-    ".bmp": "image/bmp",
-    ".gif": "image/gif",
-    ".ico": "image/x-icon",
-    ".jpeg": "image/jpeg",
-    ".jpg": "image/jpeg",
-    ".png": "image/png",
-    ".webp": "image/webp",
-    ".m4a": "audio/mp4",
-    ".mp3": "audio/mpeg",
-    ".ogg": "audio/ogg",
-    ".opus": "audio/ogg",
-    ".wav": "audio/wav",
-    ".m4v": "video/mp4",
-    ".mp4": "video/mp4",
-    ".webm": "video/webm",
-    ".csv": "text/csv; charset=utf-8",
-    ".json": "application/json",
-    ".cfg": "text/plain; charset=utf-8",
-    ".conf": "text/plain; charset=utf-8",
-    ".css": "text/plain; charset=utf-8",
-    ".ini": "text/plain; charset=utf-8",
-    ".log": "text/plain; charset=utf-8",
-    ".md": "text/plain; charset=utf-8",
-    ".py": "text/plain; charset=utf-8",
-    ".sh": "text/plain; charset=utf-8",
-    ".txt": "text/plain; charset=utf-8",
-    ".yaml": "text/plain; charset=utf-8",
-    ".yml": "text/plain; charset=utf-8",
+    ".avif": "image/avif", ".bmp": "image/bmp", ".gif": "image/gif",
+    ".ico": "image/x-icon", ".jpeg": "image/jpeg", ".jpg": "image/jpeg",
+    ".png": "image/png", ".webp": "image/webp", ".m4a": "audio/mp4",
+    ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".opus": "audio/ogg",
+    ".wav": "audio/wav", ".m4v": "video/mp4", ".mp4": "video/mp4",
+    ".webm": "video/webm", ".csv": "text/csv; charset=utf-8",
+    ".json": "application/json", ".cfg": "text/plain; charset=utf-8",
+    ".conf": "text/plain; charset=utf-8", ".css": "text/plain; charset=utf-8",
+    ".ini": "text/plain; charset=utf-8", ".log": "text/plain; charset=utf-8",
+    ".md": "text/plain; charset=utf-8", ".py": "text/plain; charset=utf-8",
+    ".sh": "text/plain; charset=utf-8", ".txt": "text/plain; charset=utf-8",
+    ".yaml": "text/plain; charset=utf-8", ".yml": "text/plain; charset=utf-8",
 }
 
 
 def send_direct_download(directory, filename, *, inline=False):
-    """Return a disk-backed response with length, HEAD and byte-range support."""
-    extension = os.path.splitext(filename)[1].lower()
-    inline_mimetype = INLINE_DOWNLOAD_MIME_TYPES.get(extension) if inline else None
-    response = send_from_directory(
-        directory,
-        filename,
-        mimetype=inline_mimetype,
-        as_attachment=inline_mimetype is None,
-        conditional=True,
-    )
-    response.headers.setdefault("Accept-Ranges", "bytes")
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    return response
+    """Return a disk-backed response with range support and a full-file digest."""
+    safe_path = safe_join(directory, filename)
+    if safe_path is None:
+        abort(404)
+
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        descriptor = os.open(safe_path, flags)
+    except FileNotFoundError:
+        abort(404)
+    except PermissionError:
+        abort(403)
+    except OSError as error:
+        if error.errno in {errno.ELOOP, errno.ENOENT, errno.ENOTDIR}:
+            abort(404)
+        raise
+
+    stream = os.fdopen(descriptor, "rb")
+    try:
+        info = os.fstat(stream.fileno())
+        if not stat.S_ISREG(info.st_mode):
+            abort(404)
+
+        checksum = file_sha256_stream(stream)
+        extension = os.path.splitext(filename)[1].lower()
+        inline_mimetype = INLINE_DOWNLOAD_MIME_TYPES.get(extension) if inline else None
+        response = send_file(
+            stream,
+            mimetype=inline_mimetype,
+            as_attachment=inline_mimetype is None,
+            download_name=os.path.basename(filename),
+            conditional=True,
+            etag=False,
+            last_modified=info.st_mtime,
+            max_age=0,
+        )
+        response.headers.setdefault("Accept-Ranges", "bytes")
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Checksum-SHA256"] = checksum
+        response.headers["Cache-Control"] = "private, no-store"
+        response.call_on_close(stream.close)
+        return response
+    except Exception:
+        stream.close()
+        raise

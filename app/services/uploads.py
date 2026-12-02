@@ -1,4 +1,5 @@
 import fcntl
+import stat
 import json
 import os
 import threading
@@ -11,6 +12,7 @@ from flask import session
 from werkzeug.utils import secure_filename
 
 from config import BASE_DIR
+from checksum_utils import get_or_schedule_file_sha256
 
 # ================= PATHS & SETTINGS =================
 UPLOAD_FOLDER = os.path.abspath(os.path.join(BASE_DIR, 'uploads'))
@@ -119,18 +121,42 @@ def save_uploaded_files(files, target_folder, custom_name_raw=''):
 
 
 def list_visible_files(folder):
-    """Return name/size/mtime for all non-hidden regular files in folder."""
+    """Return file metadata and queue SHA-256 calculation without blocking requests."""
     file_list = []
-    if os.path.exists(folder):
-        for fname in os.listdir(folder):
-            fpath = os.path.join(folder, fname)
-            if os.path.isfile(fpath) and not fname.startswith('.'):
-                stat = os.stat(fpath)
-                file_list.append({
-                    'name': fname,
-                    'size': stat.st_size,
-                    'mtime': stat.st_mtime
-                })
+    if not os.path.isdir(folder):
+        return file_list
+    try:
+        filenames = os.listdir(folder)
+    except OSError:
+        return file_list
+
+    for filename in filenames:
+        if filename.startswith('.'):
+            continue
+        path = os.path.join(folder, filename)
+        try:
+            before = os.lstat(path)
+            if not stat.S_ISREG(before.st_mode):
+                continue
+            checksum, checksum_state = get_or_schedule_file_sha256(path)
+            after = os.stat(path, follow_symlinks=False)
+            if (
+                before.st_dev != after.st_dev
+                or before.st_ino != after.st_ino
+                or before.st_size != after.st_size
+                or before.st_mtime_ns != after.st_mtime_ns
+                or before.st_ctime_ns != after.st_ctime_ns
+            ):
+                checksum, checksum_state = None, "pending"
+            file_list.append({
+                "name": filename,
+                "size": before.st_size,
+                "mtime": before.st_mtime,
+                "sha256": checksum,
+                "sha256_status": checksum_state,
+            })
+        except OSError:
+            continue
     return file_list
 
 
