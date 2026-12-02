@@ -16,3 +16,6 @@ tests/__pycache__/
 # Operator dashboard secrets and host-specific service configuration
 /config/ops_password.hash
 /config/gameservers.json
+
+# Flask instance folder
+instance/

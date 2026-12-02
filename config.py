@@ -45,3 +45,6 @@ ZIP_DOWNLOAD_JOB_TTL_SECONDS = max(60, int(os.getenv("ZIP_DOWNLOAD_JOB_TTL_SECON
 ZIP_DOWNLOAD_MAX_FILES = max(1, int(os.getenv("ZIP_DOWNLOAD_MAX_FILES", "500")))
 ZIP_DOWNLOAD_PROGRESS_INTERVAL = max(1024 * 1024, int(os.getenv("ZIP_DOWNLOAD_PROGRESS_INTERVAL", str(16 * 1024 * 1024))))
 ZIP_DOWNLOAD_TEMP_DIR = os.path.abspath(os.getenv("ZIP_DOWNLOAD_TEMP_DIR", os.path.join(BASE_DIR, ".download_jobs")))
+
+# Database related configuration
+SQLALCHEMY_DATABASE_URI = "sqlite:///db.sqlite"

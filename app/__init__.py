@@ -27,6 +27,17 @@ def create_app():
         PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
     )
 
+    app.config["SQLALCHEMY_DATABASE_URI"] = SQLALCHEMY_DATABASE_URI
+
+    # Bind the SQLAlchemy instance to this Flask app
+    from app.services.database import db
+    db.init_app(app)
+
+    # Create the database it it doesn't already exist
+    with app.app_context():
+        from .services.database import models
+        db.create_all()
+
     from app.services import uploads
     app.config['UPLOAD_FOLDER'] = uploads.UPLOAD_FOLDER
     app.config['DOWNLOAD_FOLDER'] = uploads.DOWNLOAD_FOLDER
