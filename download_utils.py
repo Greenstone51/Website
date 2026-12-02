@@ -3,7 +3,7 @@ import errno
 import os
 import stat
 
-from flask import abort, send_file
+from flask import abort, request, send_file
 from werkzeug.utils import safe_join
 
 from checksum_utils import file_sha256_stream
@@ -51,17 +51,26 @@ def send_direct_download(directory, filename, *, inline=False):
         checksum = file_sha256_stream(stream)
         extension = os.path.splitext(filename)[1].lower()
         inline_mimetype = INLINE_DOWNLOAD_MIME_TYPES.get(extension) if inline else None
+        # A file object does not provide a reliable Content-Length to
+        # send_file() on all supported Werkzeug 3.1 releases. Disable its
+        # automatic conditional handling, then supply the size from the same
+        # already-open descriptor for HEAD and byte-range responses.
         response = send_file(
             stream,
             mimetype=inline_mimetype,
             as_attachment=inline_mimetype is None,
             download_name=os.path.basename(filename),
-            conditional=True,
+            conditional=False,
             etag=False,
             last_modified=info.st_mtime,
             max_age=0,
         )
-        response.headers.setdefault("Accept-Ranges", "bytes")
+        response.content_length = info.st_size
+        response.make_conditional(
+            request,
+            accept_ranges=True,
+            complete_length=info.st_size,
+        )
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Checksum-SHA256"] = checksum
         response.headers["Cache-Control"] = "private, no-store"
