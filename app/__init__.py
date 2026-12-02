@@ -19,6 +19,13 @@ def create_app():
     app.logger.setLevel(logging.INFO)
 
     app.secret_key = FLASK_SECRET_KEY
+    from datetime import timedelta
+    app.config.update(
+        SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Lax",
+        SESSION_COOKIE_SECURE=os.getenv("SESSION_COOKIE_SECURE", "false").strip().lower() in {"1", "true", "yes", "on"},
+        PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
+    )
 
     from app.services import uploads
     app.config['UPLOAD_FOLDER'] = uploads.UPLOAD_FOLDER
@@ -35,12 +42,14 @@ def create_app():
     from app.routes.upload import upload_bp
     from app.routes.vpn51 import vpn51_bp
     from app.routes.admin import admin_bp
+    from app.routes.ops import ops_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(games_bp)
     app.register_blueprint(upload_bp)
     app.register_blueprint(vpn51_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(ops_bp)
 
     uploads.start_scheduled_cleanup()
 
