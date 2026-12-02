@@ -29,38 +29,33 @@
                 Verantwortlich für die Datenverarbeitung auf dieser Website ist der Betreiber von Greenstone51 (Erreichbar per E-Mail: <a href="mailto:admin@greenstone51.de" class="mail-link">admin@greenstone51.de</a>).
             </p>
 
-            <h2 class="legal-heading">3. Datenerfassung auf dieser Website</h2>
-            <p class="legal-text-sm">
-                <strong>Server-Log-Dateien:</strong> Der Provider der Seiten bzw. der Webserver erhebt und speichert automatisch Informationen in sogenannten Server-Log-Dateien, die dein Browser automatisch an uns übermittelt. Dies sind:
-            </p>
-            <ul class="legal-list">
-                <li>IP-Adresse des anfragenden Rechners (v4 / v6)</li>
-                <li>Datum und Uhrzeit der Serveranfrage</li>
-                <li>Name und URL der abgerufenen Datei</li>
-                <li>Übertragene Datenmenge</li>
-                <li>User-Agent / Browsertyp und Betriebssystem</li>
-            </ul>
-            <p class="legal-text">
-                Diese Daten dienen ausschließlich der Sicherstellung eines störungsfreien Betriebs des Servers sowie der Analyse von Sicherheitsvorfällen (Rechtsgrundlage Art. 6 Abs. 1 lit. f DSGVO).
-            </p>
+            <h2 class="legal-heading">3. Datenerfassung und Server-Logs</h2>
+            <p class="legal-text-sm"><strong>Technische Verbindungsdaten:</strong> Beim Aufruf der Website können Webserver, Reverse Proxy und Hosting-Infrastruktur technische Daten verarbeiten und protokollieren, insbesondere IP-Adresse, Zeitstempel, angefragte URL, übertragene Datenmenge sowie Browser-/User-Agent-Informationen. Ob und wie lange diese Informationen gespeichert werden, hängt von der konkreten Server-, Proxy- und Hosting-Konfiguration ab.</p>
+            <p class="legal-text">Solche Informationen können zur Bereitstellung der Website, zur Fehlerdiagnose, zur Abwehr von Angriffen und zur Analyse von Sicherheitsvorfällen genutzt werden. Auch systemd/journald oder Sicherheitsdienste können – abhängig von der lokalen Konfiguration – Betriebs- und Ereignisdaten speichern.</p>
 
-            <h2 class="legal-heading">4. Cloudflare Turnstile & CDN</h2>
-            <p class="legal-text">
-                Diese Website nutzt Dienste der Cloudflare Inc. (101 Townsend St, San Francisco, CA 94107, USA). Zur Abwehr von Spam und automatisierten Bot-Zugriffen (z. B. im VPN-Bereich) wird Cloudflare Turnstile eingesetzt. Hierbei wird die IP-Adresse sowie technische Browserinformationen an Cloudflare übermittelt, um menschliche Nutzer von Bots zu unterscheiden (Rechtsgrundlage Art. 6 Abs. 1 lit. f DSGVO zur Wahrung berechtigter Sicherheitsinteressen).
-            </p>
-            <p class="legal-text">Das neueste YouTube-Video auf der Startseite wird zunächst nur als Platzhalter angezeigt. Erst wenn du aktiv auf „Video laden“ klickst, wird der Player von YouTube (youtube-nocookie.com) eingebunden und eine Verbindung zu YouTube/Google hergestellt.</p>
+            <h2 class="legal-heading">4. Self-Hosting und öffentlich einsehbarer Quellcode</h2>
+            <p class="legal-text">Die Website-Anwendung und der Upload-Speicher werden auf einem vom Betreiber verwalteten Server bereitgestellt. Das technische Dashboard liest ausgewählte lokale Linux-Informationen aus /proc, /sys und Dateisystem-Metadaten aus. Diese Messwerte werden für die jeweilige Anzeige verarbeitet und von dieser Dashboard-Funktion nicht als Metrik-Zeitreihe gespeichert. Unabhängige Server-, Proxy-, Hosting- und Sicherheits-Logs können trotzdem entstehen.</p>
+            <p class="legal-text">Der Quellcode ist unter <a href="https://github.com/Greenstone51/Website" target="_blank" rel="noopener noreferrer" class="mail-link">github.com/Greenstone51/Website</a> öffentlich einsehbar. Im Repository ist derzeit keine Lizenzdatei bzw. deklarierte Open-Source-Lizenz hinterlegt. Die öffentliche Einsicht in den Quellcode ist daher nicht mit einer freien Lizenz oder einem uneingeschränkten Recht zur Weiterverwendung gleichzusetzen.</p>
 
-            <h2 class="legal-heading">5. Datei-Uploads & Speicherdauer</h2>
-            <p class="legal-text">
-                Hochgeladene Dateien werden auf dem Server gespeichert und sind öffentlich über die Download-Seite abrufbar, sofern sie nicht vom Administrator geschützt sind. Die automatische Altersbereinigung ist serverseitig konfigurierbar: Standardmäßig werden Dateien nach 14 Tagen gelöscht; Aktivierung und Ausführungszeitpunkt lassen sich über die Umgebungsvariablen UPLOAD_AGE_CLEANUP_ENABLED und UPLOAD_CLEANUP_TIME steuern. Die tatsächliche Konfiguration kann davon abweichen. Lade keine sensiblen oder vertraulichen Daten hoch!
-            </p>
+            <h2 class="legal-heading">5. Cloudflare Turnstile und CDN</h2>
+            <p class="legal-text">Auf bestimmten Formular- und Downloadseiten wird Cloudflare Turnstile zur Abwehr automatisierter Zugriffe eingesetzt. Beim Laden bzw. Verwenden der Challenge wird eine Verbindung zu Cloudflare hergestellt; dabei können insbesondere IP-Adresse sowie technische Browser- und Geräteinformationen verarbeitet werden. Soweit die Domain über einen Cloudflare-Proxy oder ein CDN ausgeliefert wird, kann Cloudflare außerdem Verbindungsdaten bei der Auslieferung verarbeiten. Die tatsächliche Verarbeitung hängt von der aktiven Infrastrukturkonfiguration und den Datenschutzinformationen des Dienstleisters ab.</p>
 
-            <h2 class="legal-heading">6. Web Push Benachrichtigungen</h2>
-            <p class="legal-text">
-                Wenn du Web Push Benachrichtigungen aktivierst, wird deine Browser-Endpunkt-URL in einer lokalen Datei (`push_subscriptions.json`) auf dem Server gespeichert, um dich über neue Uploads zu informieren. Du kannst dich jederzeit über die Browser-Einstellungen wieder austragen.
-            </p>
+            <h2 class="legal-heading">6. Datei-Uploads und Speicherdauer</h2>
+            <p class="legal-text">Dateien im öffentlichen Download-Bereich werden auf dem Server gespeichert und können grundsätzlich von anderen Besuchern abgerufen werden, sofern sie nicht vom Administrator geschützt sind. Der separate Multimedia-Bereich erfordert eine Anmeldung; das ist keine Ende-zu-Ende-Verschlüsselung und schützt Dateien nicht vor berechtigten angemeldeten Nutzern. Die automatische Altersbereinigung ist serverseitig konfigurierbar: Standardmäßig werden Dateien nach 14 Tagen gelöscht; Aktivierung und Ausführungszeitpunkt lassen sich über UPLOAD_AGE_CLEANUP_ENABLED und UPLOAD_CLEANUP_TIME steuern. Die tatsächliche Konfiguration kann davon abweichen. Lade keine sensiblen oder vertraulichen Daten hoch.</p>
 
-            <h2 class="legal-heading">7. Deine Rechte</h2>
+            <h2 class="legal-heading">7. Web-Push-Benachrichtigungen</h2>
+            <p class="legal-text">Wenn du Web-Push-Benachrichtigungen aktivierst, wird deine Browser-Endpunkt-URL in einer lokalen Datei (push_subscriptions.json) auf dem Server gespeichert, um dich über neue Uploads zu informieren. Die Übermittlung erfolgt über den Push-Dienst deines Browsers bzw. Betriebssystems. Du kannst dich jederzeit über die Browser-Einstellungen wieder austragen.</p>
+
+            <h2 class="legal-heading">8. Sitzungscookies und geschützte Bereiche</h2>
+            <p class="legal-text">Für geschützte Bereiche verwendet die Anwendung ein von Flask signiertes Sitzungscookie. Es enthält den Sitzungszustand, etwa einen Anmeldestatus, jedoch nicht das eingegebene Klartextpasswort. Das Cookie ist als HttpOnly und SameSite=Lax konfiguriert. Das Secure-Attribut wird über SESSION_COOKIE_SECURE gesteuert und muss im Produktivbetrieb bei ausschließlich HTTPS-Auslieferung auf true gesetzt sein. Operator-Sitzungen sind auf eine Laufzeit von acht Stunden ausgelegt.</p>
+
+            <h2 class="legal-heading">9. YouTube-Einbindung</h2>
+            <p class="legal-text">Für die Anzeige des neuesten Videos kann der Server Metadaten über die YouTube Data API oder einen öffentlichen YouTube-Feed abrufen. Der Videoplayer auf der Startseite wird erst nach einem bewussten Klick auf „Video laden“ eingebunden. Dann wird eine Verbindung zu YouTube/Google über youtube-nocookie.com hergestellt; dabei können technische Verbindungsdaten an den Drittanbieter übermittelt werden.</p>
+
+            <h2 class="legal-heading">10. Grenzen des Self-Hostings</h2>
+            <p class="legal-text">Self-Hosting bedeutet nicht, dass keine personenbezogenen oder technischen Daten anfallen oder dass Dritte niemals Daten erhalten. Die tatsächliche Verarbeitung hängt unter anderem von Server- und Proxy-Konfiguration, Hosting- und Sicherheitsdiensten, Browsern und extern eingebundenen Diensten ab. Diese Angaben beschreiben Funktionen, die aus dem Quellcode und der vorgesehenen Architektur hervorgehen; sie ersetzen keine Prüfung der tatsächlich eingesetzten Hosting-, Netzwerk- und Logging-Konfiguration.</p>
+
+            <h2 class="legal-heading">11. Deine Rechte</h2>
             <p class="legal-text-xs">
                 Du hast jederzeit das Recht auf kostenfreie Auskunft über deine gespeicherten personenbezogenen Daten, deren Herkunft und Empfänger und den Zweck der Datenverarbeitung sowie ein Recht auf Berichtigung oder Löschung dieser Daten. Wende dich hierzu an <a href="mailto:admin@greenstone51.de" class="mail-link">admin@greenstone51.de</a>.
             </p>
