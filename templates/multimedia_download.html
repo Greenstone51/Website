@@ -36,6 +36,7 @@
                     <span id="zipProgressPercent">0%</span>
                     <button id="zipCancelButton" type="button" class="btn-action btn-outline">Abbrechen</button>
                 </div>
+            <p id="zipChecksum" class="download-checksum-note" style="display:none"></p>
             </div>
 
             <div class="table-wrapper">
@@ -54,11 +55,12 @@
                             <th class="th-sortable" onclick="setSort('mtime')">
                                 Uploaddatum <span id="sort-mtime" class="sort-arrow"></span>
                             </th>
+                            <th>SHA-256</th>
                         </tr>
                     </thead>
                     <tbody id="fileListBody">
                         <tr>
-                            <td colspan="4" class="table-empty-msg">Lade Dateiliste...</td>
+                            <td colspan="5" class="table-empty-msg">Lade Dateiliste...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -235,7 +237,7 @@ let currentFiles = [];
             updateSortHeaders();
 
             if (filtered.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="4" class="table-empty-msg">Keine Dateien vorhanden.</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="5" class="table-empty-msg">Keine Dateien vorhanden.</td></tr>';
                 updateDownloadButton();
                 return;
             }
@@ -247,6 +249,9 @@ let currentFiles = [];
                 const type = getFileType(file.name);
                 const sizeFormatted = formatBytes(file.size);
                 const dateFormatted = formatDate(file.mtime);
+                const safeSha256 = /^[a-f0-9]{64}$/i.test(file.sha256 || '')
+                    ? file.sha256.toLowerCase()
+                    : (file.sha256_status === 'pending' ? 'Berechnung läuft …' : 'Nicht verfügbar');
                 const safeName = escapeHtml(file.name);
                 const encodedName = encodeURIComponent(file.name);
 
@@ -268,6 +273,7 @@ let currentFiles = [];
                         </td>
                         <td class="cell-nowrap">${sizeFormatted}</td>
                         <td class="cell-nowrap">${dateFormatted}</td>
+                        <td class="file-checksum-cell"><code title="SHA-256">${safeSha256}</code></td>
                     </tr>
                 `;
             });
