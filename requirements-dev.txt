@@ -1,0 +1,4 @@
+# Development and test dependencies.
+-r requirements.txt
+
+pytest>=8.3
