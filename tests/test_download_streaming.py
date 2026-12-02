@@ -2,30 +2,46 @@
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 os.environ.setdefault("FLASK_SECRET_KEY", "unit-test-key-" * 8)
 os.environ["UPLOAD_AGE_CLEANUP_ENABLED"] = "false"
 
-import config
-config.UPLOAD_AGE_CLEANUP_ENABLED = False
-
-import app as app_module
 import mmag as mmag_module
-from app import app
+from app import create_app
+from app.routes import upload as upload_routes
+
+# Use an isolated in-memory database; tests must not modify the server database.
+app = create_app({
+    "TESTING": True,
+    "SQLALCHEMY_DATABASE_URI": "sqlite:///:memory:",
+})
 
 
 class LargeFileDownloadTests(unittest.TestCase):
     LARGE_FILE_SIZE = 19 * 1024 ** 3
+    TEST_CHECKSUM = "0" * 64
 
     def setUp(self):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.previous_download_folder = app.config["DOWNLOAD_FOLDER"]
-        self.previous_mm_upload_dir = app_module.MM_UPLOAD_DIR
+        self.previous_mm_upload_dir = upload_routes.MM_UPLOAD_DIR
         self.previous_mmag_download_folder = mmag_module.MMAG_DOWNLOAD_FOLDER
+
         app.config["DOWNLOAD_FOLDER"] = self.temp_dir.name
-        app_module.MM_UPLOAD_DIR = self.temp_dir.name
+        upload_routes.MM_UPLOAD_DIR = self.temp_dir.name
         mmag_module.MMAG_DOWNLOAD_FOLDER = self.temp_dir.name
         self.client = app.test_client()
+
+        # The purpose of this regression test is range/streaming behavior, not
+        # hashing 19 GiB on every HEAD and GET request. Real digest calculation
+        # is covered separately by tests/test_checksum_utils.py.
+        checksum_patch = mock.patch(
+            "download_utils.file_sha256_stream",
+            return_value=self.TEST_CHECKSUM,
+        )
+        checksum_patch.start()
+        self.addCleanup(checksum_patch.stop)
 
         self.large_file = os.path.join(self.temp_dir.name, "large.mp4")
         try:
@@ -41,7 +57,7 @@ class LargeFileDownloadTests(unittest.TestCase):
 
     def tearDown(self):
         app.config["DOWNLOAD_FOLDER"] = self.previous_download_folder
-        app_module.MM_UPLOAD_DIR = self.previous_mm_upload_dir
+        upload_routes.MM_UPLOAD_DIR = self.previous_mm_upload_dir
         mmag_module.MMAG_DOWNLOAD_FOLDER = self.previous_mmag_download_folder
         self.temp_dir.cleanup()
 
@@ -57,6 +73,7 @@ class LargeFileDownloadTests(unittest.TestCase):
                 self.assertEqual(head.status_code, 200)
                 self.assertEqual(head.content_length, self.LARGE_FILE_SIZE)
                 self.assertEqual(head.get_data(), b"")
+                self.assertEqual(head.headers["X-Checksum-SHA256"], self.TEST_CHECKSUM)
 
                 response = self.client.get(route, headers={"Range": "bytes=0-1023"})
                 self.assertEqual(response.status_code, 206)
@@ -67,6 +84,7 @@ class LargeFileDownloadTests(unittest.TestCase):
                 )
                 self.assertEqual(len(response.get_data()), 1024)
                 self.assertEqual(response.headers["Accept-Ranges"], "bytes")
+                self.assertEqual(response.headers["X-Checksum-SHA256"], self.TEST_CHECKSUM)
 
     def test_active_content_is_never_served_inline(self):
         path = os.path.join(self.temp_dir.name, "unsafe.html")
