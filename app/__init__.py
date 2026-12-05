@@ -1,15 +1,19 @@
 import logging
 import os
 from datetime import timedelta
+import tempfile
 
 from flask import Flask
 
-from config import LOG_FILE, FLASK_SECRET_KEY, SQLALCHEMY_DATABASE_URI
+from config import LOG_FILE, FLASK_SECRET_KEY, SQLALCHEMY_DATABASE_URI, TEMP_DIR
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 
 
 def create_app(config_overrides=None):
+    os.makedirs(TEMP_DIR, exist_ok=True)
+    tempfile.tempdir = TEMP_DIR
+
     # templates/ and static/ stay in the project root, next to run.py.
     app = Flask(
         __name__,
