@@ -19,3 +19,6 @@ tests/__pycache__/
 
 # Flask instance folder
 instance/
+
+# Logs folder
+logs/

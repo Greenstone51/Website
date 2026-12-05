@@ -4,7 +4,7 @@ from datetime import timedelta
 
 from flask import Flask
 
-from config import FLASK_SECRET_KEY, SQLALCHEMY_DATABASE_URI
+from config import LOG_FILE, FLASK_SECRET_KEY, SQLALCHEMY_DATABASE_URI
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 
@@ -17,6 +17,17 @@ def create_app(config_overrides=None):
         static_folder=os.path.join(PROJECT_ROOT, "static"),
     )
     # Keep application INFO messages visible in systemd/journald in production.
+    app.logger.setLevel(logging.INFO)
+
+    file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
+    file_handler.setLevel(logging.INFO)
+
+    formatter = logging.Formatter(
+        "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+    )
+    file_handler.setFormatter(formatter)
+
+    app.logger.addHandler(file_handler)
     app.logger.setLevel(logging.INFO)
 
     app.secret_key = FLASK_SECRET_KEY
