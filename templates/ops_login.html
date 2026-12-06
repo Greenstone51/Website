@@ -6,7 +6,10 @@
     <title>Greenstone51 // Geschützter Serverzugang</title>
     <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
     <link rel="stylesheet" href="/static/style.css?v=26">
-    <link rel="stylesheet" href="/static/ops-dashboard.css?v=1">
+    <link rel="stylesheet" href="/static/ops-dashboard.css?v=2">
+    {% if turnstile_sitekey %}
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    {% endif %}
 </head>
 <body>
     {% from 'partials/nav.html' import site_header, site_footer %}
@@ -21,9 +24,13 @@
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <label for="password">Dashboard-Passwort</label>
                 <input id="password" name="password" type="password" autocomplete="current-password" required class="input-search">
+                {% if turnstile_sitekey %}
+                <div class="ops-login-turnstile">
+                    <div class="cf-turnstile" data-sitekey="{{ turnstile_sitekey }}" data-theme="dark"></div>
+                </div>
+                {% endif %}
                 <button type="submit" class="btn-action">Anmelden</button>
             </form>
-            <p class="ops-muted">Der Zugang ist getrennt vom VPN- und Multimedia-Login.</p>
         </section>
     </main>
     {{ site_footer() }}

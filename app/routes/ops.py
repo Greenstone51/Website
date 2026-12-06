@@ -8,6 +8,7 @@ from collections import defaultdict, deque
 
 from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
 
+from app.config import TURNSTILE_SECRET_KEY, TURNSTILE_SITEKEY
 from app.services.dashboard_auth import DashboardAuthError, verify_dashboard_password
 from app.services.gameservers import (
     GameServerConfigError,
@@ -15,6 +16,7 @@ from app.services.gameservers import (
     get_gameserver_logs,
     get_gameservers,
 )
+from app.services.security import verify_turnstile
 from app.services.server_monitor import get_system_metrics
 
 ops_bp = Blueprint("ops", __name__, url_prefix="/ops")
@@ -71,6 +73,27 @@ def _record_login_failure():
     attempts.append(now)
 
 
+def _turnstile_configuration_error():
+    """Fail closed when only one half of the Turnstile key pair is configured."""
+    if bool(TURNSTILE_SITEKEY) != bool(TURNSTILE_SECRET_KEY):
+        return (
+            "Cloudflare Turnstile ist unvollständig konfiguriert. "
+            "TURNSTILE_SITEKEY und TURNSTILE_SECRET_KEY müssen gemeinsam gesetzt sein."
+        )
+    return None
+
+
+def _render_login(error=None):
+    # Never show a challenge that the backend cannot verify.
+    sitekey = TURNSTILE_SITEKEY if TURNSTILE_SITEKEY and TURNSTILE_SECRET_KEY else ""
+    return render_template(
+        "ops_login.html",
+        error=error,
+        csrf_token=_login_csrf_token(),
+        turnstile_sitekey=sitekey,
+    )
+
+
 @ops_bp.before_request
 def require_operator_login():
     if request.endpoint == "ops.login":
@@ -103,43 +126,63 @@ def login():
 
     if session.get("ops_authenticated") and request.method == "GET":
         return redirect(url_for("ops.system_page"))
+
     error = None
     try:
         read_password_hash()
     except DashboardAuthError as problem:
         error = str(problem)
 
-    csrf_token = _login_csrf_token()
+    turnstile_config_error = _turnstile_configuration_error()
+    if turnstile_config_error:
+        error = turnstile_config_error
+
     if request.method == "POST":
         if _login_locked():
-            return render_template(
-                "ops_login.html",
-                error="Zu viele Anmeldeversuche. Bitte 15 Minuten warten.",
-                csrf_token=csrf_token,
+            return _render_login(
+                "Zu viele Anmeldeversuche. Bitte 15 Minuten warten."
             ), 429
 
+        csrf_token = _login_csrf_token()
         supplied = request.form.get("csrf_token", "")
         if not isinstance(supplied, str) or not hmac.compare_digest(supplied, csrf_token):
             error = "Die Sitzung ist abgelaufen. Bitte lade die Seite neu."
+        elif turnstile_config_error:
+            # Do not allow login to fall back to password-only auth on a
+            # partially configured Turnstile deployment.
+            return _render_login(turnstile_config_error), 503
         else:
+            turnstile_token = request.form.get("cf-turnstile-response", "")
+            if TURNSTILE_SECRET_KEY:
+                client_ip = request.headers.get("CF-Connecting-IP", request.remote_addr)
+                if (
+                    not isinstance(turnstile_token, str)
+                    or not turnstile_token.strip()
+                    or not verify_turnstile(turnstile_token, client_ip)
+                ):
+                    _record_login_failure()
+                    error = "Sicherheitsüberprüfung fehlgeschlagen (Ich bin kein Roboter)."
+                    return _render_login(error)
+
             try:
                 valid = verify_dashboard_password(request.form.get("password", ""))
             except DashboardAuthError as problem:
                 error = str(problem)
                 valid = False
+
             if valid:
+                _LOGIN_ATTEMPTS.pop(_client_key(), None)
                 session["ops_authenticated"] = True
                 session.pop("ops_login_csrf", None)
                 session["ops_csrf"] = secrets.token_urlsafe(32)
                 session.permanent = True
                 return redirect(url_for("ops.system_page"))
+
             _record_login_failure()
             if error is None:
                 error = "Anmeldung fehlgeschlagen."
 
-    return render_template(
-        "ops_login.html", error=error, csrf_token=_login_csrf_token()
-    )
+    return _render_login(error), 503 if turnstile_config_error else 200
 
 
 @ops_bp.route("/system")
