@@ -6,7 +6,7 @@ import stat
 from flask import abort, request, send_file
 from werkzeug.utils import safe_join
 
-from checksum_utils import file_sha256_stream
+from app.services.checksums import file_sha256_stream
 
 INLINE_DOWNLOAD_MIME_TYPES = {
     ".avif": "image/avif", ".bmp": "image/bmp", ".gif": "image/gif",

@@ -1,7 +1,7 @@
 """Unit tests for the disk-backed ZIP job manager."""
 import hashlib, json, os, tempfile, time, unittest, zipfile
 os.environ.setdefault("FLASK_SECRET_KEY", "unit-test-key-" * 8)
-from zip_downloads import ZipDownloadManager, ZipJobError
+from app.services.zip_downloads import ZipDownloadManager, ZipJobError
 
 class ZipDownloadManagerTests(unittest.TestCase):
     def setUp(self):

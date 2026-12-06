@@ -1,7 +1,7 @@
 import json
 import os
 
-from config import BASE_DIR, VAPID_PRIVATE_KEY, VAPID_CLAIM_EMAIL
+from app.config import BASE_DIR, VAPID_PRIVATE_KEY, VAPID_CLAIM_EMAIL
 
 PUSH_SUBSCRIPTIONS_FILE = os.path.abspath(os.path.join(BASE_DIR, 'push_subscriptions.json'))
 

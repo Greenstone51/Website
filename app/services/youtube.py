@@ -8,7 +8,7 @@ import xml.etree.ElementTree as ET
 import requests
 from flask import current_app
 
-import config  # noqa: F401  (loads .env so the os.getenv() calls below see it)
+from app import config as _config  # noqa: F401  (loads the root .env before environment lookups)
 
 # Latest public upload from the channel handle. The public Atom feed does not
 # require a YouTube Data API key. The feed endpoint (/feeds/) is distinct from

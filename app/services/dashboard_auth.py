@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import stat
 from werkzeug.security import check_password_hash
-from config import BASE_DIR
+from app.config import BASE_DIR
 
 PASSWORD_HASH_PATH = os.path.join(BASE_DIR, "config", "ops_password.hash")
 

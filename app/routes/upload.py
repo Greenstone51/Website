@@ -4,11 +4,11 @@ from flask import (
 )
 from werkzeug.security import check_password_hash
 
-from config import (
+from app.config import (
     TURNSTILE_SECRET_KEY, TURNSTILE_SITEKEY, UPLOAD_PASSWORD_HASH, VAPID_PUBLIC_KEY
 )
-from zip_downloads import ZipJobError, download_zip_manager
-from download_utils import send_direct_download
+from app.services.zip_downloads import ZipJobError, download_zip_manager
+from app.services.downloads import send_direct_download
 
 from app.services.security import verify_turnstile
 from app.services.push import (

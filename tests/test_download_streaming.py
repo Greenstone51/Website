@@ -7,7 +7,7 @@ from unittest import mock
 os.environ.setdefault("FLASK_SECRET_KEY", "unit-test-key-" * 8)
 os.environ["UPLOAD_AGE_CLEANUP_ENABLED"] = "false"
 
-import mmag as mmag_module
+from app.routes import mmag as mmag_module
 from app import create_app
 from app.routes import upload as upload_routes
 
@@ -37,7 +37,7 @@ class LargeFileDownloadTests(unittest.TestCase):
         # hashing 19 GiB on every HEAD and GET request. Real digest calculation
         # is covered separately by tests/test_checksum_utils.py.
         checksum_patch = mock.patch(
-            "download_utils.file_sha256_stream",
+            "app.services.downloads.file_sha256_stream",
             return_value=self.TEST_CHECKSUM,
         )
         checksum_patch.start()

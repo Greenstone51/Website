@@ -2,6 +2,8 @@
 # Python 3.14 compatible releases are resolved by pip for the target interpreter.
 
 Flask>=3.1
+# Production WSGI server for the Linux systemd deployment.
+gunicorn>=23.0
 Werkzeug>=3.1
 python-dotenv>=1.0
 requests>=2.32

@@ -1,0 +1,36 @@
+name: Python tests
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FLASK_SECRET_KEY: "ci-only-secret-key-not-for-production-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+      UPLOAD_AGE_CLEANUP_ENABLED: "false"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-dev.txt
+      - name: Compile Python modules
+        run: python -m compileall -q app scripts tests run.py
+      - name: Validate production WSGI entrypoint
+        run: gunicorn --check-config run:app
+      - name: Run test suite
+        run: python -m pytest -q

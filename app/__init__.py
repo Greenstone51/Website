@@ -5,7 +5,7 @@ import tempfile
 
 from flask import Flask
 
-from config import LOG_FILE, FLASK_SECRET_KEY, SQLALCHEMY_DATABASE_URI, TEMP_DIR
+from .config import LOG_FILE, FLASK_SECRET_KEY, SQLALCHEMY_DATABASE_URI, TEMP_DIR
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
 
@@ -23,16 +23,19 @@ def create_app(config_overrides=None):
     # Keep application INFO messages visible in systemd/journald in production.
     app.logger.setLevel(logging.INFO)
 
-    file_handler = logging.FileHandler(LOG_FILE, encoding="utf-8")
-    file_handler.setLevel(logging.INFO)
-
-    formatter = logging.Formatter(
-        "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+    log_path = os.path.abspath(LOG_FILE)
+    has_file_handler = any(
+        isinstance(handler, logging.FileHandler)
+        and os.path.abspath(handler.baseFilename) == log_path
+        for handler in app.logger.handlers
     )
-    file_handler.setFormatter(formatter)
-
-    app.logger.addHandler(file_handler)
-    app.logger.setLevel(logging.INFO)
+    if not has_file_handler:
+        file_handler = logging.FileHandler(log_path, encoding="utf-8")
+        file_handler.setLevel(logging.INFO)
+        file_handler.setFormatter(logging.Formatter(
+            "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+        ))
+        app.logger.addHandler(file_handler)
 
     app.secret_key = FLASK_SECRET_KEY
     app.config.update(
@@ -48,7 +51,7 @@ def create_app(config_overrides=None):
         app.config.update(config_overrides)
 
     # Bind the SQLAlchemy instance to this Flask app.
-    from app.services.database import db
+    from .services.database import db
     db.init_app(app)
 
     # Create the database if it does not already exist.
@@ -56,17 +59,17 @@ def create_app(config_overrides=None):
         from .services.database import models
         db.create_all()
 
-    from app.services import uploads
+    from .services import uploads
     app.config["UPLOAD_FOLDER"] = uploads.UPLOAD_FOLDER
     app.config["DOWNLOAD_FOLDER"] = uploads.DOWNLOAD_FOLDER
     # app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024  # 100 MB
     uploads.ensure_upload_dirs()
 
     # Temporary, isolated MMAG upload feature (remove this registration to disable it).
-    from mmag import mmag_bp
+    from .routes.mmag import mmag_bp
     app.register_blueprint(mmag_bp)
 
-    from app.routes.main import main_bp
+    from .routes.main import main_bp
     from app.routes.games import games_bp
     from app.routes.upload import upload_bp
     from app.routes.vpn51 import vpn51_bp

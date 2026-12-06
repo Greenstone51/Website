@@ -1,11 +1,13 @@
-import os
 import json
+import os
+from pathlib import Path
 from dotenv import load_dotenv
 from pywebpush import webpush, WebPushException
 
-load_dotenv()
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+load_dotenv(PROJECT_ROOT / '.env', override=False)
 
-SUBSCRIPTIONS_FILE = os.path.abspath('push_subscriptions.json')
+SUBSCRIPTIONS_FILE = PROJECT_ROOT / 'push_subscriptions.json'
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "private_key.pem")
 VAPID_CLAIM_EMAIL = os.getenv("VAPID_CLAIM_EMAIL", "mailto:admin@greenstone51.de")
 
@@ -24,8 +26,8 @@ def test_push():
     print(f"[INFO] Gefundene Registrierungen: {len(subscriptions)}")
 
     priv_key = VAPID_PRIVATE_KEY
-    if os.path.exists(priv_key):
-        priv_key = os.path.abspath(priv_key)
+    if not os.path.isabs(priv_key):
+        priv_key = str(PROJECT_ROOT / priv_key)
 
     payload = json.dumps({
         "title": "Test Benachrichtigung // Greenstone51",

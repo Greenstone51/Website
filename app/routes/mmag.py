@@ -30,14 +30,14 @@ from flask import (
 from werkzeug.security import check_password_hash
 from werkzeug.utils import secure_filename
 
-from config import BASE_DIR
-from zip_downloads import ZipJobError, download_zip_manager
-from download_utils import send_direct_download
+from app.config import BASE_DIR, MMAG_PASSWORD_HASH
+from app.services.zip_downloads import ZipJobError, download_zip_manager
+from app.services.downloads import send_direct_download
 
 mmag_bp = Blueprint("mmag", __name__)
 
 # Keep only the scrypt hash here, never the plaintext password.
-MMAG_PASSWORD_HASH = "scrypt:32768:8:1$492vAuClA6HIQava$1825b07a42333eaab67359337cdd7612491d8b5c374d0bc50d3e88023716d470e0d9952e6c6868528bd10904036026f22d711ed86365d9fc82ded5ac81885572"
+# MMAG_PASSWORD_HASH is defined centrally in app.config alongside the shared upload password.
 
 MMAG_UPLOAD_FOLDER = os.path.abspath(os.path.join(BASE_DIR, "MMAG_uploads"))
 MMAG_STAGING_FOLDER = os.path.join(MMAG_UPLOAD_FOLDER, ".staging")

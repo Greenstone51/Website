@@ -3,7 +3,7 @@ import subprocess
 from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
-from config import (
+from app.config import (
     TURNSTILE_SECRET_KEY, TURNSTILE_SITEKEY, ADMIN_PASSWORD_HASH,
     VPN_SERVICE_NAME, API_SERVICE_NAME
 )

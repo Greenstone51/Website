@@ -1,6 +1,6 @@
 import requests
 
-from config import TURNSTILE_SECRET_KEY
+from app.config import TURNSTILE_SECRET_KEY
 
 
 def verify_turnstile(token, remote_ip):

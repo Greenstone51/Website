@@ -3,8 +3,8 @@ from __future__ import annotations
 import fcntl, json, logging, os, re, shutil, stat, threading, time, uuid, zipfile
 from contextlib import contextmanager
 from typing import Any
-from checksum_utils import file_sha256
-from config import (BASE_DIR, ZIP_DEFLATED_EXTENSIONS, ZIP_DOWNLOAD_COMPRESSION_LEVEL,
+from app.services.checksums import file_sha256
+from app.config import (BASE_DIR, ZIP_DEFLATED_EXTENSIONS, ZIP_DOWNLOAD_COMPRESSION_LEVEL,
     ZIP_DOWNLOAD_JOB_TTL_SECONDS, ZIP_DOWNLOAD_MAX_FILES, ZIP_DOWNLOAD_PROGRESS_INTERVAL,
     ZIP_DOWNLOAD_TEMP_DIR, ZIP_STORED_EXTENSIONS)
 

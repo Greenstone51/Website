@@ -11,8 +11,8 @@ from datetime import datetime, timedelta
 from flask import session
 from werkzeug.utils import secure_filename
 
-from config import BASE_DIR
-from checksum_utils import get_or_schedule_file_sha256
+from app.config import BASE_DIR
+from app.services.checksums import get_or_schedule_file_sha256
 
 # ================= PATHS & SETTINGS =================
 UPLOAD_FOLDER = os.path.abspath(os.path.join(BASE_DIR, 'uploads'))

@@ -2,7 +2,7 @@
 import os
 from dotenv import load_dotenv
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv(dotenv_path=os.path.join(BASE_DIR, ".env"), override=False)
 
 FLASK_SECRET_KEY = os.getenv("FLASK_SECRET_KEY", "").strip()
@@ -33,6 +33,8 @@ VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
 VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "private_key.pem")
 VAPID_CLAIM_EMAIL = os.getenv("VAPID_CLAIM_EMAIL", "mailto:admin@greenstone51.de")
 UPLOAD_PASSWORD_HASH = "scrypt:32768:8:1$492vAuClA6HIQava$1825b07a42333eaab67359337cdd7612491d8b5c374d0bc50d3e88023716d470e0d9952e6c6868528bd10904036026f22d711ed86365d9fc82ded5ac81885572"
+# MMAG currently shares the existing multimedia password; keep one source of truth.
+MMAG_PASSWORD_HASH = UPLOAD_PASSWORD_HASH
 
 ZIP_DEFLATED_EXTENSIONS = frozenset({
     ".txt", ".log", ".md", ".cfg", ".conf", ".ini", ".json", ".py", ".sh",

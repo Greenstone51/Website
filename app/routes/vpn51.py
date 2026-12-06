@@ -7,7 +7,7 @@ import requests
 from flask import Blueprint, jsonify, render_template, request, session
 from werkzeug.security import check_password_hash
 
-from config import (
+from app.config import (
     TURNSTILE_SECRET_KEY, TURNSTILE_SITEKEY, VPN_SERVICE_NAME, XRAY_INTERNAL_PORT,
     QUICK_CONNECT_PASSWORD_HASH, VLESS_LINK, QR_CODE_NOTE
 )

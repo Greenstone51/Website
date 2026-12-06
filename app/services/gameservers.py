@@ -8,7 +8,7 @@ import stat
 import subprocess
 from typing import Any
 
-from config import BASE_DIR
+from app.config import BASE_DIR
 
 CONFIG_PATH = os.path.join(BASE_DIR, "config", "gameservers.json")
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")

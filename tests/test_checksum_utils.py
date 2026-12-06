@@ -5,7 +5,7 @@ import tempfile
 import time
 import unittest
 
-from checksum_utils import file_sha256, get_or_schedule_file_sha256
+from app.services.checksums import file_sha256, get_or_schedule_file_sha256
 
 
 class ChecksumTests(unittest.TestCase):
