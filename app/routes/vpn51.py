@@ -2,7 +2,6 @@ import base64
 import io
 import subprocess
 
-import psutil
 import requests
 from flask import Blueprint, jsonify, render_template, request, session
 from werkzeug.security import check_password_hash
@@ -58,12 +57,9 @@ def api_stats():
     except:
         active_users = 0
 
-    cpu = psutil.cpu_percent(interval=0.1)
-    ram = psutil.virtual_memory().percent
-
     return jsonify({
         "protected": is_protected, "client_ip": client_ip, "ip_type": ip_type,
-        "vpn_online": vpn_online, "active_users": active_users, "cpu": cpu, "ram": ram
+        "vpn_online": vpn_online, "active_users": active_users
     })
 
 

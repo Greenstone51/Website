@@ -58,17 +58,8 @@
                 <p class="metric-sub">Parallele TCP-Verbindungen auf Port 443</p>
             </div>
 
-            <div class="card">
-                <h3 class="card-title">04 / Server-Last</h3>
-                <div class="metric-row">
-                    <span>CPU: <span id="cpuVal">0%</span></span>
-                    <span>RAM: <span id="ramVal">0%</span></span>
-                </div>
-                <p class="metric-sub mt-1">Aktuelle Hardware-Auslastung</p>
-            </div>
-
             <div class="card card-full-grid card-center">
-                <h3 class="card-title">05 / Schnellverbindung</h3>
+                <h3 class="card-title">04 / Schnellverbindung</h3>
 
                 <div id="authSection" class="auth-container">
                     <p class="auth-desc">Authentifizierung erforderlich. Gib das Passwort ein und schließe die Sicherheitsabfrage ab, um Deine persönliche VLESS-Konfiguration abzurufen:</p>
@@ -125,9 +116,6 @@ let vlessConfigString = "";
                     } else {
                         document.getElementById('activeUsers').innerText = streamCount + " Streams";
                     }
-
-                    document.getElementById('cpuVal').innerText = (data.cpu !== undefined ? data.cpu : 0) + "%";
-                    document.getElementById('ramVal').innerText = (data.ram !== undefined ? data.ram : 0) + "%";
                 })
                 .catch(err => {
                     console.error("Fehler beim Laden der API:", err);
