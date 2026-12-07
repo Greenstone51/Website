@@ -9,6 +9,11 @@ from collections import defaultdict, deque
 from flask import Blueprint, jsonify, redirect, render_template, request, session, url_for
 
 from app.config import TURNSTILE_SECRET_KEY, TURNSTILE_SITEKEY
+from app.services.access_control import (
+    OPERATOR_SESSION_KEY,
+    require_gameserver_access,
+    require_operator_access,
+)
 from app.services.dashboard_auth import DashboardAuthError, verify_dashboard_password
 from app.services.gameservers import (
     GameServerConfigError,
@@ -98,13 +103,7 @@ def _render_login(error=None):
 
 @ops_bp.before_request
 def require_operator_login():
-    if request.endpoint == "ops.login":
-        return None
-    if not session.get("ops_authenticated"):
-        if request.path.startswith("/ops/api/"):
-            return jsonify({"success": False, "message": "Nicht angemeldet."}), 401
-        return redirect(url_for("ops.login"))
-    return None
+    return require_operator_access(endpoint=request.endpoint)
 
 
 def _apply_dashboard_cache_headers(response):
@@ -123,9 +122,7 @@ def prevent_dashboard_caching(response):
 @public_gameservers_bp.before_request
 def require_operator_login_public():
     # Identical session-based operator check as the /ops blueprint.
-    if not session.get("ops_authenticated"):
-        return redirect(url_for("ops.login"))
-    return None
+    return require_operator_access()
 
 
 @public_gameservers_bp.after_request
@@ -143,7 +140,7 @@ def dashboard_root():
 def login():
     from app.services.dashboard_auth import read_password_hash
 
-    if session.get("ops_authenticated") and request.method == "GET":
+    if session.get(OPERATOR_SESSION_KEY) and request.method == "GET":
         return redirect(url_for("ops.system_page"))
 
     error = None
@@ -191,7 +188,7 @@ def login():
 
             if valid:
                 _LOGIN_ATTEMPTS.pop(_client_key(), None)
-                session["ops_authenticated"] = True
+                session[OPERATOR_SESSION_KEY] = True
                 session.pop("ops_login_csrf", None)
                 session["ops_csrf"] = secrets.token_urlsafe(32)
                 session.permanent = True
@@ -210,11 +207,13 @@ def system_page():
 
 
 @ops_bp.route("/gameservers")
+@require_gameserver_access
 def gameservers_page():
     return redirect(url_for("public_gameservers.public_gameservers_page"))
 
 
 @public_gameservers_bp.route("/gameservers")
+@require_gameserver_access
 def public_gameservers_page():
     return render_template("ops_gameservers.html", csrf_token=_new_csrf_token())
 
@@ -263,6 +262,6 @@ def api_gameserver_action(server_id, action):
 def logout():
     if not _csrf_valid():
         return jsonify({"success": False, "message": "Ungültiges Sicherheitstoken."}), 403
-    session.pop("ops_authenticated", None)
+    session.pop(OPERATOR_SESSION_KEY, None)
     session.pop("ops_csrf", None)
     return redirect(url_for("ops.login"))
