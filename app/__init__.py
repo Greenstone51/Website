@@ -75,6 +75,7 @@ def create_app(config_overrides=None):
     from app.routes.vpn51 import vpn51_bp
     from app.routes.admin import admin_bp
     from app.routes.ops import ops_bp
+    from app.routes.public_system import public_system_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(games_bp)
@@ -82,6 +83,7 @@ def create_app(config_overrides=None):
     app.register_blueprint(vpn51_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(ops_bp)
+    app.register_blueprint(public_system_bp)
 
     uploads.start_scheduled_cleanup()
 

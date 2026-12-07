@@ -14,6 +14,9 @@ _SKIP_FS = {
 }
 _DISK_LOCK = threading.Lock()
 _DISK_PREVIOUS = None
+_PUBLIC_METRICS_TTL_SECONDS = 15.0
+_PUBLIC_METRICS_LOCK = threading.Lock()
+_PUBLIC_METRICS_CACHE = None
 
 
 def _read_text(path):
@@ -240,3 +243,51 @@ def get_system_metrics():
         "disk_io": _disk_io(),
         "temperatures": _temperatures(),
     }
+
+
+def _aggregate_disk_percent(filesystems):
+    """Coarse disk figure without leaking mountpoints or device names."""
+    for item in filesystems:
+        if item["mountpoint"] == "/":
+            return item["used_percent"]
+    percents = [item["used_percent"] for item in filesystems
+                if item.get("used_percent") is not None]
+    return max(percents) if percents else None
+
+
+def get_public_system_metrics():
+    """Sanitized snapshot for unauthenticated visitors.
+
+    Only coarse health numbers leave this module: no hostnames, addresses,
+    mountpoints, device or filesystem names, sensor labels, paths, process
+    names or OS build details. Results are cached because sampling costs a
+    short sleep and this endpoint is reachable without authentication.
+    """
+    global _PUBLIC_METRICS_CACHE
+    now = time.monotonic()
+    with _PUBLIC_METRICS_LOCK:
+        cached = _PUBLIC_METRICS_CACHE
+        if cached is not None and now - cached[0] < _PUBLIC_METRICS_TTL_SECONDS:
+            return cached[1]
+
+    memory = _memory()
+    try:
+        load = list(os.getloadavg())
+    except (AttributeError, OSError):
+        load = None
+    try:
+        values = (_read_text("/proc/uptime") or "").split()
+        uptime = float(values[0]) if values else None
+    except (ValueError, IndexError):
+        uptime = None
+
+    payload = {
+        "cpu_percent": _cpu_usage(),
+        "memory_percent": memory.get("used_percent") if memory.get("available") else None,
+        "disk_percent": _aggregate_disk_percent(_mounts()),
+        "load_average": [round(item, 2) for item in load] if load else None,
+        "uptime_seconds": round(uptime, 1) if uptime is not None else None,
+    }
+    with _PUBLIC_METRICS_LOCK:
+        _PUBLIC_METRICS_CACHE = (now, payload)
+    return payload

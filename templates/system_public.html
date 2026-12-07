@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Greenstone51 // Systemstatus</title>
+    <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+    <link rel="stylesheet" href="/static/style.css?v=26">
+    <link rel="stylesheet" href="/static/ops-dashboard.css?v=2">
+</head>
+<body>
+    {% from 'partials/nav.html' import site_header, site_footer %}
+    {{ site_header('system', 'systemstatus') }}
+    <main class="ops-public-main" data-public-system-page="system">
+        <header class="ops-page-header">
+            <div>
+                <p class="ops-eyebrow">HOST-STATUS</p>
+                <h1 class="page-title">Systemstatus</h1>
+                <p class="page-subtitle" id="publicSummary">Metriken werden geladen …</p>
+            </div>
+            <button type="button" class="btn-action btn-outline" id="refreshPublicSystem">Aktualisieren</button>
+        </header>
+        <p class="ops-feedback" id="publicFeedback" role="status" aria-live="polite"></p>
+        <section class="ops-metric-grid" aria-label="Systemauslastung">
+            <article class="card ops-metric-card">
+                <div class="ops-card-heading"><span>CPU</span><strong id="publicCpuValue">—</strong></div>
+                <div class="ops-meter"><span id="publicCpuBar"></span></div>
+                <p class="ops-muted" id="publicLoadValue">Load Average: —</p>
+            </article>
+            <article class="card ops-metric-card">
+                <div class="ops-card-heading"><span>Arbeitsspeicher</span><strong id="publicMemoryValue">—</strong></div>
+                <div class="ops-meter"><span id="publicMemoryBar"></span></div>
+                <p class="ops-muted">Auslastung des verfügbaren RAMs</p>
+            </article>
+            <article class="card ops-metric-card">
+                <div class="ops-card-heading"><span>Speicher</span><strong id="publicDiskValue">—</strong></div>
+                <div class="ops-meter"><span id="publicDiskBar"></span></div>
+                <p class="ops-muted" id="publicUptimeValue">Uptime: —</p>
+            </article>
+        </section>
+        <p class="ops-last-updated" id="publicUpdated"></p>
+    </main>
+    {{ site_footer() }}
+    <script src="/static/public-system.js?v=1" defer></script>
+</body>
+</html>

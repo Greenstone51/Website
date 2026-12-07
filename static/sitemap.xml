@@ -43,6 +43,12 @@
         <priority>0.8</priority>
     </url>
     <url>
+        <loc>https://greenstone51.de/system</loc>
+        <lastmod>2026-12-07</lastmod>
+        <changefreq>daily</changefreq>
+        <priority>0.6</priority>
+    </url>
+    <url>
         <loc>https://greenstone51.de/bio</loc>
         <lastmod>2026-11-22</lastmod>
         <changefreq>monthly</changefreq>
