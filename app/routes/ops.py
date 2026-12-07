@@ -20,6 +20,8 @@ from app.services.security import verify_turnstile
 from app.services.server_monitor import get_system_metrics
 
 ops_bp = Blueprint("ops", __name__, url_prefix="/ops")
+# Unprefixed blueprint serving the operator gameservers dashboard at /gameservers.
+public_gameservers_bp = Blueprint("public_gameservers", __name__)
 _LOGIN_ATTEMPTS = defaultdict(deque)
 _LOGIN_WINDOW_SECONDS = 900
 _LOGIN_MAX_ATTEMPTS = 5
@@ -105,13 +107,30 @@ def require_operator_login():
     return None
 
 
-@ops_bp.after_request
-def prevent_dashboard_caching(response):
+def _apply_dashboard_cache_headers(response):
     response.headers["Cache-Control"] = "no-store, private, max-age=0"
     response.headers["Pragma"] = "no-cache"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     return response
+
+
+@ops_bp.after_request
+def prevent_dashboard_caching(response):
+    return _apply_dashboard_cache_headers(response)
+
+
+@public_gameservers_bp.before_request
+def require_operator_login_public():
+    # Identical session-based operator check as the /ops blueprint.
+    if not session.get("ops_authenticated"):
+        return redirect(url_for("ops.login"))
+    return None
+
+
+@public_gameservers_bp.after_request
+def prevent_dashboard_caching_public(response):
+    return _apply_dashboard_cache_headers(response)
 
 
 @ops_bp.route("", methods=["GET"])
@@ -192,6 +211,11 @@ def system_page():
 
 @ops_bp.route("/gameservers")
 def gameservers_page():
+    return redirect(url_for("public_gameservers.public_gameservers_page"))
+
+
+@public_gameservers_bp.route("/gameservers")
+def public_gameservers_page():
     return render_template("ops_gameservers.html", csrf_token=_new_csrf_token())
 
 

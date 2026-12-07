@@ -16,7 +16,7 @@
         <aside class="ops-sidebar" aria-label="Serververwaltung">
             <div class="ops-sidebar-label">GESCHÜTZTER BEREICH</div>
             <a href="{{ url_for('ops.system_page') }}" class="{% if ops_page == 'system' %}active{% endif %}">Systemstatus</a>
-            <a href="{{ url_for('ops.gameservers_page') }}" class="{% if ops_page == 'gameservers' %}active{% endif %}">Gameserver</a>
+            <a href="{{ url_for('public_gameservers.public_gameservers_page') }}" class="{% if ops_page == 'gameservers' %}active{% endif %}">Gameserver</a>
             <form method="post" action="{{ url_for('ops.logout') }}" class="ops-logout-form">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
                 <button type="submit" class="ops-logout">Abmelden</button>
