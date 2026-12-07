@@ -22,3 +22,6 @@ instance/
 
 # Logs folder
 logs/
+
+# aider stuff
+.aider*
